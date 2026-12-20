@@ -3,6 +3,17 @@ let STUDENTS = [];
 let COURSES = [];           // [{id, title}]
 let currentInstructorId = null;
 
+/* ─── OFFICIAL GOOGLE MEET SVG ────────── */
+const GMEET_SVG = `<svg class="gmeet-icon" viewBox="0 0 256 211" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M144.822 105.322l24.957 28.527 33.562 21.445 5.838-49.792-5.838-48.669-34.205 18.839z" fill="#00832D"/>
+    <path d="M0 150.66v42.43c0 9.688 7.864 17.554 17.554 17.554h42.43l8.786-32.059-8.786-27.925-29.11-8.786z" fill="#0066DA"/>
+    <path d="M59.984 0L0 59.984l30.876 8.765 29.108-8.765 8.626-27.545z" fill="#E94235"/>
+    <rect x="0" y="59.983" width="59.984" height="90.696" fill="#2684FC"/>
+    <path d="M241.659 25.398L203.341 56.834v98.459l38.477 31.559c5.76 4.512 14.186.4 14.186-6.922V32.179c0-7.403-8.626-11.495-14.345-6.781z" fill="#00AC47"/>
+    <path d="M144.822 105.322v45.338H59.984v59.984h125.804c9.69 0 17.553-7.866 17.553-17.554v-37.796l-58.519-49.972z" fill="#00AC47"/>
+    <path d="M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554z" fill="#FFBA00"/>
+</svg>`;
+
 /* ─── AVATAR COLOUR PALETTE ───────────── */
 const AVATAR_COLORS = [
     '#2563EB','#7C3AED','#16A34A','#EA580C',
@@ -198,9 +209,7 @@ function actionButtonsHtml(studentKey) {
             </svg>
         </button>
         <button class="action-btn meet-btn" data-action="meet" data-student="${safeKey}" title="Schedule Google Meet" aria-label="Schedule Google Meet">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14M5 18h8a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2Z"/>
-            </svg>
+            ${GMEET_SVG}
         </button>
         <button class="action-btn" data-action="message" data-student="${safeKey}" title="Send message" aria-label="Send message">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
@@ -400,7 +409,6 @@ function toGoogleCalendarUtc(dateObj) {
 }
 
 function openMeetModal(student = null) {
-    // Populate student dropdown
     meetStudentSelect.innerHTML = '<option value="">General / All Students</option>';
     STUDENTS.forEach((s, idx) => {
         const opt = document.createElement('option');
@@ -409,7 +417,6 @@ function openMeetModal(student = null) {
         meetStudentSelect.appendChild(opt);
     });
 
-    // Populate course dropdown
     meetCourseSelect.innerHTML = '<option value="">No specific course</option>';
     COURSES.forEach(c => {
         const opt = document.createElement('option');
@@ -429,7 +436,6 @@ function openMeetModal(student = null) {
         meetTitleEl.value = 'Instructor Office Hours';
     }
 
-    // Default date = today, default time = next rounded hour
     const now = new Date();
     const nextHour = new Date(now.getTime() + 60 * 60 * 1000);
     nextHour.setMinutes(0, 0, 0);
@@ -551,10 +557,8 @@ function openProfileModal(student) {
         <div class="profile-actions">
             <button type="button" class="btn-modal-cancel" id="profileCloseAction">Close</button>
             <button type="button" class="btn-meet" id="profileMeetAction">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M14.5 10.5V7.75C14.5 6.784 13.716 6 12.75 6H4.75C3.784 6 3 6.784 3 7.75v8.5C3 17.216 3.784 18 4.75 18h8c.966 0 1.75-.784 1.75-1.75V13.5l4.2 3.15c.66.495 1.6.024 1.6-.8V8.15c0-.824-.94-1.295-1.6-.8L14.5 10.5Z" fill="currentColor"/>
-                </svg>
-                Schedule Google Meet
+                ${GMEET_SVG}
+                <span>Schedule Meet</span>
             </button>
         </div>
     `;
@@ -1056,4 +1060,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderStatCards();
     populateCourseFilter();
     render();
-});
+})
