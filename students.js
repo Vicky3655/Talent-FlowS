@@ -9,6 +9,15 @@ const AVATAR_COLORS = [
     '#0891B2','#DB2777','#D97706','#059669',
 ];
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function avatarColor(name) {
     let h = 0;
     for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffff;
@@ -16,7 +25,7 @@ function avatarColor(name) {
 }
 
 function initials(name) {
-    return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+    return String(name || '?').trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase() || '?';
 }
 
 /* ─── GRADE COLOUR ────────────────────── */
@@ -25,6 +34,17 @@ function gradeColor(g) {
     if (g >= 70) return '#2563EB';
     if (g >= 55) return '#D97706';
     return '#DC2626';
+}
+
+/* ─── TOAST ───────────────────────────── */
+let toastTimer;
+function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 
 // auth.js is an ES module fetching an external dependency, so there's
@@ -73,7 +93,7 @@ const viewGridBtn  = document.getElementById('viewGrid');
 function renderStatCards() {
     const total    = STUDENTS.length;
     const active   = STUDENTS.filter(s => s.status === 'active').length;
-    const graded   = STUDENTS.filter(s => s.grade !== null);
+    const graded   = STUDENTS.filter(s => s.grade !== null && s.grade !== undefined);
     const avgGrade = graded.length ? Math.round(graded.reduce((a, s) => a + s.grade, 0) / graded.length) : 0;
     const atRisk   = STUDENTS.filter(s => s.status === 'at-risk').length;
 
@@ -116,18 +136,21 @@ function filtered() {
     return STUDENTS
         .filter(s => {
             const q = searchQuery.toLowerCase();
-            const matchQ = !q || s.name.toLowerCase().includes(q);
+            const matchQ = !q
+                || (s.name || '').toLowerCase().includes(q)
+                || (s.email || '').toLowerCase().includes(q)
+                || (s.courseTitles || []).some(t => t.toLowerCase().includes(q));
             const matchS = statusFilter === 'all' || s.status === statusFilter;
-            const matchC = courseFilter === 'all' || s.courseIds.includes(courseFilter);
+            const matchC = courseFilter === 'all' || (s.courseIds || []).includes(courseFilter);
             return matchQ && matchS && matchC;
         })
         .sort((a, b) => {
             let av, bv;
-            if (sortKey === 'name')    { av = a.name;              bv = b.name; }
-            if (sortKey === 'grade')   { av = a.grade || 0;         bv = b.grade || 0; }
-            if (sortKey === 'courses') { av = a.courseIds.length;   bv = b.courseIds.length; }
-            if (sortKey === 'status')  { av = a.status;             bv = b.status; }
-            if (sortKey === 'last')    { av = a.enrolledAt || '';   bv = b.enrolledAt || ''; }
+            if (sortKey === 'name')    { av = (a.name || '').toLowerCase(); bv = (b.name || '').toLowerCase(); }
+            if (sortKey === 'grade')   { av = a.grade ?? -1;                bv = b.grade ?? -1; }
+            if (sortKey === 'courses') { av = (a.courseIds || []).length;   bv = (b.courseIds || []).length; }
+            if (sortKey === 'status')  { av = a.status || '';               bv = b.status || ''; }
+            if (sortKey === 'last')    { av = a.enrolledAt || '';           bv = b.enrolledAt || ''; }
             if (av < bv) return -1 * sortDir;
             if (av > bv) return 1 * sortDir;
             return 0;
@@ -135,12 +158,21 @@ function filtered() {
 }
 
 /* ─── AVATAR HTML ─────────────────────── */
+function handleAvatarError(img) {
+    const name = img.dataset.name || '?';
+    const size = parseInt(img.dataset.size || '38', 10);
+    img.replaceWith(initialsNode(name, size));
+}
+window.handleAvatarError = handleAvatarError;
+
 function avatarHtml(s, size = 38) {
+    const name = s.name || 'Student';
     if (s.avatar) {
-        return `<img class="sr-avatar" src="${s.avatar}" width="${size}" height="${size}"
-                     alt="${s.name}" onerror="this.replaceWith(initialsNode('${s.name}', ${size}))">`;
+        return `<img class="sr-avatar" src="${escapeHtml(s.avatar)}" width="${size}" height="${size}"
+                     alt="${escapeHtml(name)}" data-name="${escapeHtml(name)}" data-size="${size}"
+                     onerror="handleAvatarError(this)">`;
     }
-    return `<div class="sr-avatar-initials" style="width:${size}px;height:${size}px;background:${avatarColor(s.name)}">${initials(s.name)}</div>`;
+    return `<div class="sr-avatar-initials" style="width:${size}px;height:${size}px;background:${avatarColor(name)}">${escapeHtml(initials(name))}</div>`;
 }
 
 function initialsNode(name, size) {
@@ -156,59 +188,77 @@ function formatDateShort(iso) {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function actionButtonsHtml(studentKey) {
+    const safeKey = escapeHtml(studentKey);
+    return `
+        <button class="action-btn" data-action="view" data-student="${safeKey}" title="View profile" aria-label="View profile">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+            </svg>
+        </button>
+        <button class="action-btn meet-btn" data-action="meet" data-student="${safeKey}" title="Schedule Google Meet" aria-label="Schedule Google Meet">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14M5 18h8a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2Z"/>
+            </svg>
+        </button>
+        <button class="action-btn" data-action="message" data-student="${safeKey}" title="Send message" aria-label="Send message">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/>
+            </svg>
+        </button>
+    `;
+}
+
+function getStudentKey(s, fallbackIdx) {
+    return s.id || s.uid || s.email || s.name || String(fallbackIdx);
+}
+
 /* ─── TABLE ROW HTML ──────────────────── */
-function rowHtml(s, delay) {
-    const courseNames = s.courseTitles.join(', ');
+function rowHtml(s, delay, idx) {
+    const courseNames = (s.courseTitles || []).join(', ');
     const statusLabel = s.status === 'at-risk' ? 'At Risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
+    const key = getStudentKey(s, idx);
     return `
     <div class="student-row" style="animation-delay:${delay}ms">
         <div class="sr-student">
             ${avatarHtml(s)}
             <div>
-                <div class="sr-name">${s.name}</div>
-                <div class="sr-email">${s.courseTitles[0] || 'Not enrolled in any course'}</div>
+                <div class="sr-name">${escapeHtml(s.name)}</div>
+                <div class="sr-email">${escapeHtml(s.courseTitles[0] || 'Not enrolled in any course')}</div>
             </div>
         </div>
         <div class="sr-courses">
             ${s.courseIds.length}
-            <span title="${courseNames}">${s.courseIds.length === 1 ? 'course' : 'courses'}</span>
+            <span title="${escapeHtml(courseNames)}">${s.courseIds.length === 1 ? 'course' : 'courses'}</span>
         </div>
-        <div class="sr-grade" style="color:${gradeColor(s.grade || 0)}">${s.grade !== null ? s.grade + '%' : '—'}</div>
+        <div class="sr-grade" style="color:${gradeColor(s.grade || 0)}">${s.grade !== null && s.grade !== undefined ? s.grade + '%' : '—'}</div>
         <div class="sr-status">
-            <span class="status-pill ${s.status}">${statusLabel}</span>
+            <span class="status-pill ${escapeHtml(s.status)}">${escapeHtml(statusLabel)}</span>
         </div>
         <div class="sr-last">${formatDateShort(s.enrolledAt)}</div>
         <div class="sr-actions">
-            <button class="action-btn" title="View profile">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
-                </svg>
-            </button>
-            <button class="action-btn" title="Send message">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/>
-                </svg>
-            </button>
+            ${actionButtonsHtml(key)}
         </div>
     </div>`;
 }
 
 /* ─── GRID CARD HTML ──────────────────── */
-function cardHtml(s) {
+function cardHtml(s, idx) {
     const statusLabel = s.status === 'at-risk' ? 'At Risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
+    const key = getStudentKey(s, idx);
     return `
     <div class="student-card">
         <div class="sc-top">
             ${avatarHtml(s, 44)}
             <div class="sc-info">
-                <div class="sc-name">${s.name}</div>
-                <div class="sc-email">${s.courseTitles[0] || 'Not enrolled in any course'}</div>
+                <div class="sc-name">${escapeHtml(s.name)}</div>
+                <div class="sc-email">${escapeHtml(s.courseTitles[0] || 'Not enrolled in any course')}</div>
             </div>
         </div>
         <div class="sc-stats">
             <div class="sc-stat">
-                <div class="sc-stat-val" style="color:${gradeColor(s.grade || 0)}">${s.grade !== null ? s.grade + '%' : '—'}</div>
+                <div class="sc-stat-val" style="color:${gradeColor(s.grade || 0)}">${s.grade !== null && s.grade !== undefined ? s.grade + '%' : '—'}</div>
                 <div class="sc-stat-lbl">Grade</div>
             </div>
             <div class="sc-stat">
@@ -221,19 +271,9 @@ function cardHtml(s) {
             </div>
         </div>
         <div class="sc-footer">
-            <span class="status-pill ${s.status}">${statusLabel}</span>
-            <div style="display:flex;gap:6px">
-                <button class="action-btn" title="View profile">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
-                    </svg>
-                </button>
-                <button class="action-btn" title="Send message">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/>
-                    </svg>
-                </button>
+            <span class="status-pill ${escapeHtml(s.status)}">${escapeHtml(statusLabel)}</span>
+            <div class="sr-actions">
+                ${actionButtonsHtml(key)}
             </div>
         </div>
     </div>`;
@@ -280,6 +320,8 @@ function renderPagination(total) {
 function render() {
     const list = filtered();
     const isEmpty = list.length === 0;
+    const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
 
     emptyState.classList.toggle('visible', isEmpty);
 
@@ -290,7 +332,7 @@ function render() {
         if (!isEmpty) {
             const start = (currentPage - 1) * PER_PAGE;
             const page  = list.slice(start, start + PER_PAGE);
-            tableBody.innerHTML = page.map((s, i) => rowHtml(s, i * 40)).join('');
+            tableBody.innerHTML = page.map((s, i) => rowHtml(s, i * 40, start + i)).join('');
         } else {
             tableBody.innerHTML = '';
         }
@@ -298,7 +340,7 @@ function render() {
     } else {
         tableWrap.style.display = 'none';
         gridWrap.classList.add('visible');
-        gridWrap.innerHTML = isEmpty ? '' : list.map(s => cardHtml(s)).join('');
+        gridWrap.innerHTML = isEmpty ? '' : list.map((s, i) => cardHtml(s, i)).join('');
         pagination.innerHTML = '';
     }
 }
@@ -339,6 +381,234 @@ viewGridBtn.addEventListener('click', () => {
     render();
 });
 
+/* ─── GOOGLE MEET SCHEDULER & PROFILE ACTIONS ────────────── */
+const meetOverlay       = document.getElementById('meetOverlay');
+const meetForm          = document.getElementById('meetForm');
+const meetTitleEl       = document.getElementById('meetTitle');
+const meetStudentSelect = document.getElementById('meetStudentSelect');
+const meetCourseSelect  = document.getElementById('meetCourseSelect');
+const meetDateEl        = document.getElementById('meetDate');
+const meetTimeEl        = document.getElementById('meetTime');
+const meetDurationEl    = document.getElementById('meetDuration');
+const meetAgendaEl      = document.getElementById('meetAgenda');
+
+const profileOverlay    = document.getElementById('profileOverlay');
+const profileBody       = document.getElementById('profileBody');
+
+function toGoogleCalendarUtc(dateObj) {
+    return dateObj.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function openMeetModal(student = null) {
+    // Populate student dropdown
+    meetStudentSelect.innerHTML = '<option value="">General / All Students</option>';
+    STUDENTS.forEach((s, idx) => {
+        const opt = document.createElement('option');
+        opt.value = getStudentKey(s, idx);
+        opt.textContent = s.name;
+        meetStudentSelect.appendChild(opt);
+    });
+
+    // Populate course dropdown
+    meetCourseSelect.innerHTML = '<option value="">No specific course</option>';
+    COURSES.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.title;
+        meetCourseSelect.appendChild(opt);
+    });
+
+    if (student) {
+        const key = getStudentKey(student, STUDENTS.indexOf(student));
+        meetStudentSelect.value = key;
+        if (student.courseIds?.length) {
+            meetCourseSelect.value = student.courseIds[0];
+        }
+        meetTitleEl.value = `1-on-1 Session with ${student.name}`;
+    } else {
+        meetTitleEl.value = 'Instructor Office Hours';
+    }
+
+    // Default date = today, default time = next rounded hour
+    const now = new Date();
+    const nextHour = new Date(now.getTime() + 60 * 60 * 1000);
+    nextHour.setMinutes(0, 0, 0);
+    const yyyy = nextHour.getFullYear();
+    const mm = String(nextHour.getMonth() + 1).padStart(2, '0');
+    const dd = String(nextHour.getDate()).padStart(2, '0');
+    const hh = String(nextHour.getHours()).padStart(2, '0');
+
+    meetDateEl.value = `${yyyy}-${mm}-${dd}`;
+    meetTimeEl.value = `${hh}:00`;
+    meetDurationEl.value = '30';
+    meetAgendaEl.value = '';
+
+    meetOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => meetTitleEl.focus(), 100);
+}
+
+function closeMeetModal() {
+    meetOverlay.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('scheduleMeetBtn').addEventListener('click', () => openMeetModal(null));
+document.getElementById('meetModalClose').addEventListener('click', closeMeetModal);
+document.getElementById('meetModalCancel').addEventListener('click', closeMeetModal);
+meetOverlay.addEventListener('click', e => { if (e.target === meetOverlay) closeMeetModal(); });
+
+meetStudentSelect.addEventListener('change', () => {
+    const selectedKey = meetStudentSelect.value;
+    const student = STUDENTS.find((s, i) => getStudentKey(s, i) === selectedKey);
+    if (student) {
+        if (!meetTitleEl.value || meetTitleEl.value === 'Instructor Office Hours' || meetTitleEl.value.startsWith('1-on-1 Session with ')) {
+            meetTitleEl.value = `1-on-1 Session with ${student.name}`;
+        }
+        if (student.courseIds?.length) {
+            meetCourseSelect.value = student.courseIds[0];
+        }
+    } else if (meetTitleEl.value.startsWith('1-on-1 Session with ')) {
+        meetTitleEl.value = 'Instructor Office Hours';
+    }
+});
+
+meetForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const title = meetTitleEl.value.trim() || 'Talent Flow Google Meet';
+    const dateVal = meetDateEl.value;
+    const timeVal = meetTimeEl.value;
+    const durationMin = parseInt(meetDurationEl.value, 10) || 30;
+
+    if (!dateVal || !timeVal) {
+        showToast('Please select a valid date and time.');
+        return;
+    }
+
+    const start = new Date(`${dateVal}T${timeVal}:00`);
+    const end   = new Date(start.getTime() + durationMin * 60 * 1000);
+
+    const selectedKey = meetStudentSelect.value;
+    const student = STUDENTS.find((s, i) => getStudentKey(s, i) === selectedKey);
+    const course  = COURSES.find(c => c.id === meetCourseSelect.value);
+
+    const detailsParts = [];
+    if (student) detailsParts.push(`Student: ${student.name}`);
+    if (course)  detailsParts.push(`Course: ${course.title}`);
+    if (meetAgendaEl.value.trim()) detailsParts.push(`\nAgenda:\n${meetAgendaEl.value.trim()}`);
+    detailsParts.push('\nScheduled via Talent Flow — Click "Add Google Meet video conferencing" in Google Calendar.');
+
+    const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: title,
+        dates: `${toGoogleCalendarUtc(start)}/${toGoogleCalendarUtc(end)}`,
+        details: detailsParts.join('\n'),
+        crm: 'AVAILABLE',
+    });
+    if (student?.email) {
+        params.set('add', student.email);
+    }
+
+    const calUrl = `https://calendar.google.com/calendar/render?${params.toString()}`;
+    window.open(calUrl, '_blank', 'noopener,noreferrer');
+    closeMeetModal();
+    showToast(`Google Calendar opened to schedule "${title}"`);
+});
+
+function openProfileModal(student) {
+    const statusLabel = student.status === 'at-risk'
+        ? 'At Risk'
+        : student.status.charAt(0).toUpperCase() + student.status.slice(1);
+    const coursesHtml = (student.courseTitles || []).length
+        ? student.courseTitles.map(t => `<span class="profile-course-tag">${escapeHtml(t)}</span>`).join('')
+        : '<span style="font-size:13px;color:var(--slate-4)">Not enrolled in any course</span>';
+
+    profileBody.innerHTML = `
+        <div class="profile-top">
+            ${avatarHtml(student, 52)}
+            <div style="min-width:0;flex:1">
+                <div class="profile-name">${escapeHtml(student.name)}</div>
+                <div class="profile-meta">${escapeHtml(student.email || 'Enrolled Learner')}</div>
+                <div style="margin-top:8px"><span class="status-pill ${escapeHtml(student.status)}">${escapeHtml(statusLabel)}</span></div>
+            </div>
+        </div>
+        <div class="profile-stats">
+            <div class="profile-stat-box">
+                <div class="profile-stat-val" style="color:${gradeColor(student.grade || 0)}">${student.grade !== null && student.grade !== undefined ? student.grade + '%' : '—'}</div>
+                <div class="profile-stat-lbl">Avg. Grade</div>
+            </div>
+            <div class="profile-stat-box">
+                <div class="profile-stat-val">${(student.courseIds || []).length}</div>
+                <div class="profile-stat-lbl">Courses</div>
+            </div>
+            <div class="profile-stat-box">
+                <div class="profile-stat-val" style="font-size:14px;padding-top:3px">${formatDateShort(student.enrolledAt)}</div>
+                <div class="profile-stat-lbl">Enrolled</div>
+            </div>
+        </div>
+        <div class="field-label">Enrolled Courses</div>
+        <div class="profile-courses-list">${coursesHtml}</div>
+        <div class="profile-actions">
+            <button type="button" class="btn-modal-cancel" id="profileCloseAction">Close</button>
+            <button type="button" class="btn-meet" id="profileMeetAction">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M14.5 10.5V7.75C14.5 6.784 13.716 6 12.75 6H4.75C3.784 6 3 6.784 3 7.75v8.5C3 17.216 3.784 18 4.75 18h8c.966 0 1.75-.784 1.75-1.75V13.5l4.2 3.15c.66.495 1.6.024 1.6-.8V8.15c0-.824-.94-1.295-1.6-.8L14.5 10.5Z" fill="currentColor"/>
+                </svg>
+                Schedule Google Meet
+            </button>
+        </div>
+    `;
+
+    profileBody.querySelector('#profileCloseAction').addEventListener('click', closeProfileModal);
+    profileBody.querySelector('#profileMeetAction').addEventListener('click', () => {
+        closeProfileModal();
+        openMeetModal(student);
+    });
+
+    profileOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeProfileModal() {
+    profileOverlay.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('profileModalClose').addEventListener('click', closeProfileModal);
+profileOverlay.addEventListener('click', e => { if (e.target === profileOverlay) closeProfileModal(); });
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        if (meetOverlay.classList.contains('open')) closeMeetModal();
+        if (profileOverlay.classList.contains('open')) closeProfileModal();
+    }
+});
+
+/* ─── ROW / CARD ACTION DELEGATION ────── */
+function handleStudentActionClick(e) {
+    const btn = e.target.closest('.action-btn[data-action]');
+    if (!btn) return;
+    const key = btn.dataset.student;
+    const action = btn.dataset.action;
+    const student = STUDENTS.find((s, i) => getStudentKey(s, i) === key);
+    if (!student) return;
+
+    if (action === 'view') {
+        openProfileModal(student);
+    } else if (action === 'meet') {
+        openMeetModal(student);
+    } else if (action === 'message') {
+        if (student.email) {
+            window.location.href = `mailto:${encodeURIComponent(student.email)}?subject=${encodeURIComponent('Talent Flow Check-in')}`;
+        } else {
+            showToast(`Direct messaging for ${student.name} — schedule a Google Meet or use email.`);
+        }
+    }
+}
+
+tableBody.addEventListener('click', handleStudentActionClick);
+gridWrap.addEventListener('click', handleStudentActionClick);
+
 // EmailJS — get these from dashboard.emailjs.com:
 //   EJS_KEY      → Account → General → Public Key
 //   EJS_TEMPLATE → Email Templates → your template's ID
@@ -350,23 +620,8 @@ const EJS_TEMPLATE = 'template_t02zlfa';
 const SENDER_NAME  = 'CHIME VICTOR CHINAGOROM';
 const SENDER_EMAIL = 'victrends365@gmail.com';
 
-// Registration page invited students land on, resolved against this site's
-// own origin so the link always works wherever the app is actually hosted
-// (localhost while developing, the real domain once deployed) instead of
-// pointing at a domain that doesn't exist.
-// ⚠️ Change 'register.html' below if your sign-up page has a different name/path.
-// Resolve the registration page relative to the current page so the same
-// invite link works on localhost, a deployed subpath, or a local file preview.
 const BASE_LINK = new URL('register.html', window.location.href).href;
 
-// Builds one invite link carrying everything the registration page needs to
-// recognize the invite: which instructor it's from, which course(s) it
-// should enroll into, and — for a personal email invite — which address
-// it was sent to. A fresh token is minted per call, so every invite
-// (and every recipient in a batch) gets its own distinct link.
-// Returns { token, link } — the token is also what gets persisted to
-// Supabase (via TalentFlowInvites, see invites-store.js) so the two stay
-// in sync without a second round trip.
 function buildInviteLink(courseIds, email) {
     const token  = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     const params = new URLSearchParams({ invite: `inv_${token}` });
@@ -376,10 +631,6 @@ function buildInviteLink(courseIds, email) {
     return { token, link: `${BASE_LINK}?${params.toString()}` };
 }
 
-// Best-effort persistence — a Supabase hiccup should never stop an invite
-// email from going out. window.TalentFlowInvites is defined by
-// invites-store.js; the guard keeps this safe even if that file isn't
-// loaded yet on a given page.
 function persistInvite(token, email, courseIds, message) {
     if (!window.TalentFlowInvites) return;
     TalentFlowInvites.createInvite({
@@ -537,7 +788,7 @@ function persistInvite(token, email, courseIds, message) {
         chips.forEach(email => {
             const div = document.createElement('div');
             div.className = 'chip';
-            div.innerHTML = `${email}<button class="chip-x" type="button" aria-label="Remove ${email}">
+            div.innerHTML = `${escapeHtml(email)}<button class="chip-x" type="button" aria-label="Remove ${escapeHtml(email)}">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg></button>`;
@@ -580,7 +831,7 @@ function persistInvite(token, email, courseIds, message) {
                         <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
                     </svg>
                 </div>
-                <div class="check-name">${c.title}</div>
+                <div class="check-name">${escapeHtml(c.title)}</div>
             </label>`).join('');
 
         container.querySelectorAll('.course-check-item').forEach(item => {
@@ -616,20 +867,21 @@ function persistInvite(token, email, courseIds, message) {
 
     function buildProgressList(emailList) {
         progressList.innerHTML = emailList.map(email => `
-            <div class="pi-row" data-email="${email.replace(/"/g,'&quot;')}">
+            <div class="pi-row" data-email="${escapeHtml(email)}">
                 <div class="pi-icon">
                     <div class="pi-spin" style="display:none"></div>
                     <svg class="pi-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle cx="12" cy="12" r="9" stroke="#CBD5E1" stroke-width="2"/>
                     </svg>
                 </div>
-                <div class="pi-email">${email}</div>
+                <div class="pi-email">${escapeHtml(email)}</div>
                 <span class="pi-badge pending">Pending</span>
             </div>`).join('');
     }
 
     function setItemStatus(email, status) {
-        const row = progressList.querySelector(`[data-email="${email.replace(/"/g,'&quot;')}"]`);
+        const rows = progressList.querySelectorAll('.pi-row');
+        const row = Array.from(rows).find(r => r.dataset.email === email);
         if (!row) return;
         const spinner = row.querySelector('.pi-spin');
         const svg     = row.querySelector('.pi-svg');
@@ -693,13 +945,13 @@ function persistInvite(token, email, courseIds, message) {
         );
 
         if (isDemo) demoNotice.classList.remove('hidden');
-        else        emailjs.init({ publicKey: EJS_KEY });
+        else if (window.emailjs) emailjs.init({ publicKey: EJS_KEY });
 
         let sentCount = 0, failCount = 0;
 
         for (let i = 0; i < emailList.length; i++) {
             const email = emailList[i];
-            const { token, link: inviteLink } = buildInviteLink(courseIds, email); // unique per recipient
+            const { token, link: inviteLink } = buildInviteLink(courseIds, email);
             setProgressHead(`Sending ${i + 1} of ${emailList.length}…`, 'Please keep this window open', 'spinner');
             setItemStatus(email, 'sending');
             await persistInvite(token, email, courseIds, message);
@@ -755,7 +1007,7 @@ function persistInvite(token, email, courseIds, message) {
         } else {
             const courseIds = linkCourseSelected.map(i => COURSES[i]?.id).filter(Boolean);
             const { token, link } = buildInviteLink(courseIds);
-            persistInvite(token, null, courseIds, null); // fire-and-forget — link text updates instantly either way
+            persistInvite(token, null, courseIds, null);
             document.getElementById('inviteLink').textContent = link;
             copyBtnText.textContent = 'Copy';
             copyLinkBtn.classList.remove('copied');
@@ -782,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let user;
     try {
-        user = await auth.requireAuth(); // redirects to login.html if signed out
+        user = await auth.requireAuth();
     } catch (err) {
         console.error('Auth check failed:', err);
         return;
