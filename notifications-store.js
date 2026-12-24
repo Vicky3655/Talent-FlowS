@@ -111,13 +111,14 @@
         }
     }
 
-    function notifyEnrollment({ instructorId, studentId, studentName, studentAvatar, courseId, courseTitle }) {
-        return createNotification({
-            instructorId, studentId, studentName, studentAvatar, courseId, courseTitle,
-            type: 'enrollment',
-            categories: ['course', 'student'],
-            message: `${studentName || 'A student'} enrolled in ${courseTitle || 'your course'}`,
-        });
+    // Enrollment alerts are now created SERVER-SIDE by the
+    // trg_notify_instructor_on_enrollment trigger (notification-triggers-and-rpcs.sql),
+    // which covers every way a student can end up enrolled — catalog "Enroll
+    // Now", redeeming an invite link, anything — and can't be lost to a closed
+    // tab. Kept as a harmless no-op so a page that still calls it can't create
+    // a duplicate next to the trigger's row.
+    function notifyEnrollment() {
+        return Promise.resolve(null);
     }
 
     function notifyMaterialAccess({ instructorId, studentId, studentName, studentAvatar, courseId, courseTitle }) {
@@ -210,7 +211,12 @@
         if (error) console.error(`Marking "${category}" notifications read failed:`, error);
     }
 
-    function subscribeToInstructor(instructorId, onInsert) {
+    // Opens a WebSocket channel (Supabase Realtime) that fires onInsert the
+    // moment a notification row for this instructor lands. onStatus receives
+    // the connection state ('SUBSCRIBED', 'CHANNEL_ERROR', 'TIMED_OUT',
+    // 'CLOSED') — notifications-ui.js uses it to poll as a safety net
+    // whenever the socket isn't healthy.
+    function subscribeToInstructor(instructorId, onInsert, onStatus) {
         const supabase = getSupabase();
         if (!supabase || !instructorId || typeof onInsert !== 'function') return () => {};
 
@@ -222,7 +228,9 @@
                 table: 'notifications',
                 filter: `instructor_id=eq.${instructorId}`,
             }, (payload) => onInsert(mapRow(payload.new)))
-            .subscribe();
+            .subscribe((status) => {
+                if (typeof onStatus === 'function') onStatus(status);
+            });
 
         return () => supabase.removeChannel(channel);
     }
