@@ -1,30 +1,11 @@
 /* ============================================================
    TALENT FLOW  |  settings.js
-   ------------------------------------------------------------
-   auth.js is loaded as a <script type="module">, which always
-   finishes running AFTER a plain script like this one starts —
-   so `auth` is resolved lazily inside init(), on DOMContentLoaded,
-   rather than cached at the top of the file. (Caching it at the
-   top the way this file used to is what silently broke every
-   save/settings/sign-out action here before: `auth` was undefined
-   forever, since it was captured before auth.js had run.)
    ============================================================ */
 
 let auth = null;
 let currentUser = null;
 let pendingAvatarFile = null;
 
-/* ── Shared profile bridge ──────────────────────────────────
-   instructor-profile.html is the detailed source for fields like
-   title/expertise/education; this page only edits a subset (name,
-   email, bio, avatar, username). Both pages read AND write the
-   same localStorage key, merging rather than overwriting, so
-   whichever was edited most recently — here or on the profile
-   page — is what shows up everywhere, and saving on one page
-   never silently discards a field only the other page manages.
-   Firestore (via auth.getStoredProfile()) is the source of truth
-   across devices; this bridge is just the same-device fast path.
-   ────────────────────────────────────────────────────────── */
 const INSTRUCTOR_BRIDGE_KEY = "tf_instructor_profile";
 
 function readInstructorBridge() {
@@ -66,7 +47,6 @@ const notifyEnrollments = document.getElementById("notifyEnrollments");
 const notifyPlatform = document.getElementById("notifyPlatform");
 const twoFactorToggle = document.getElementById("twoFactorToggle");
 
-// Mobile sidebar "mini profile" — present on any page using the shared sidebar.
 const sbFooterAvatar = document.querySelector(".sb-footer-avatar");
 const sbFooterName = document.querySelector(".sb-footer-name");
 const sbFooterRole = document.querySelector(".sb-footer-role");
@@ -74,9 +54,6 @@ const sbFooterRole = document.querySelector(".sb-footer-role");
 function currentProfile() {
     const bridged = readInstructorBridge();
     const stored = auth?.getStoredProfile();
-    // Firestore is authoritative once it's loaded — it's what's true
-    // across every device. The bridge only fills in anything Firestore
-    // hasn't caught up on yet (e.g. right before the first load resolves).
     const base = { ...(bridged || {}), ...(stored || {}) };
 
     return {
@@ -91,14 +68,14 @@ function currentProfile() {
 
 function updateSidebarMiniProfile(profile) {
     if (sbFooterAvatar && profile.avatar) sbFooterAvatar.src = profile.avatar;
-    if (sbFooterName) sbFooterName.textContent = profile.name || "";
-    if (sbFooterRole) sbFooterRole.textContent = profile.role || "";
+    if (sbFooterName) sbFooterName.textContent = profile.name || "Instructor";
+    if (sbFooterRole) sbFooterRole.textContent = profile.role || "Instructor";
 }
 
 function hydrateProfile() {
     const profile = currentProfile();
 
-    profileDisplayName.textContent = profile.name;
+    profileDisplayName.textContent = profile.name || "Instructor";
     fieldName.value = profile.name;
     fieldEmail.value = profile.email;
     fieldBio.value = profile.bio || "";
@@ -136,18 +113,19 @@ window.addEventListener("tf-profile-updated", (e) => {
 
 document.querySelectorAll(".settings-nav-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-        document.querySelectorAll(".settings-nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".settings-nav-btn").forEach(b => {
+            b.classList.remove("active");
+            b.setAttribute("aria-selected", "false");
+        });
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
         btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
         document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
     });
 });
 
 editAvatarBtn.addEventListener("click", () => avatarInput.click());
 
-// Local preview only here too — the actual Storage upload happens when
-// "Save Changes" is clicked, same pattern as the instructor/student
-// profile pages, so a stray file pick can't race a save.
 avatarInput.addEventListener("change", () => {
     const file = avatarInput.files[0];
     if (!file) return;
@@ -157,13 +135,20 @@ avatarInput.addEventListener("change", () => {
     reader.readAsDataURL(file);
 });
 
+[fieldName, fieldEmail].forEach(el => {
+    el.addEventListener("input", () => el.classList.remove("input-error"));
+});
+
 document.getElementById("saveProfileBtn").addEventListener("click", async () => {
     const name = fieldName.value.trim();
     const email = fieldEmail.value.trim();
 
+    fieldName.classList.toggle("input-error", !name);
+    fieldEmail.classList.toggle("input-error", !email);
+
     if (!name || !email) {
         shakeSave();
-        showToast("saveToast", "Please enter your name and email.", "#EF4444");
+        showToast("saveToast", "Please enter your name and email.", "var(--text-error)");
         return;
     }
 
@@ -177,7 +162,7 @@ document.getElementById("saveProfileBtn").addEventListener("click", async () => 
 
     if (pendingAvatarFile && auth && currentUser) {
         saveBtn.disabled = true;
-        saveBtn.textContent = "Uploading photo…";
+        saveBtn.textContent = "Uploading photo...";
         try {
             avatar = await auth.uploadAvatar(currentUser.uid, pendingAvatarFile);
             profileImg.src = avatar;
@@ -189,14 +174,11 @@ document.getElementById("saveProfileBtn").addEventListener("click", async () => 
         saveBtn.textContent = originalLabel;
     }
 
-    // fullName (not "name") is the field every other page reads — saving
-    // it under the wrong key here used to mean a name change made on
-    // Settings never showed up on the instructor/student profile pages.
     const patch = { fullName: name, email, bio, role, username, avatar, profileCompleted: true };
 
     writeInstructorBridge(patch);
     hydrateProfile();
-    showToast("saveToast", "Changes saved!", "#22C55E");
+    showToast("saveToast", "Changes saved.", "var(--text-success)");
 
     try {
         await auth?.saveUserProfile(patch);
@@ -215,10 +197,10 @@ document.getElementById("saveAccountBtn").addEventListener("click", async () => 
             language: fieldLanguage.value,
             timezone: fieldTimezone.value,
         });
-        showToast("accountToast", "Account settings saved!", "#22C55E");
+        showToast("accountToast", "Account settings saved.", "var(--text-success)");
     } catch (err) {
         console.error("Saving account settings failed:", err);
-        showToast("accountToast", "Could not save — try again.", "#EF4444");
+        showToast("accountToast", "Could not save. Try again.", "var(--text-error)");
     }
 });
 
@@ -232,10 +214,10 @@ document.getElementById("saveNotificationsBtn").addEventListener("click", async 
                 platform: notifyPlatform.checked,
             },
         });
-        showToast("notificationsToast", "Preferences saved!", "#22C55E");
+        showToast("notificationsToast", "Preferences saved.", "var(--text-success)");
     } catch (err) {
         console.error("Saving notification preferences failed:", err);
-        showToast("notificationsToast", "Could not save — try again.", "#EF4444");
+        showToast("notificationsToast", "Could not save. Try again.", "var(--text-error)");
     }
 });
 
@@ -272,50 +254,66 @@ document.getElementById("newPwd").addEventListener("input", function () {
     if (/[^A-Za-z0-9]/.test(val)) score++;
 
     const map = [
-        { w: "0%", c: "transparent", t: "" },
-        { w: "25%", c: "#EF4444", t: "Weak" },
-        { w: "50%", c: "#F59E0B", t: "Fair" },
-        { w: "75%", c: "#3B82F6", t: "Good" },
-        { w: "100%", c: "#22C55E", t: "Strong" },
+        { w: "0%",   c: "transparent",          tc: "var(--text-tertiary)", t: "" },
+        { w: "25%",  c: "var(--surface-error)", tc: "var(--text-error)",    t: "Weak" },
+        { w: "50%",  c: "var(--surface-warning)", tc: "var(--text-warning)", t: "Fair" },
+        { w: "75%",  c: "var(--surface-info)",  tc: "var(--text-info)",     t: "Good" },
+        { w: "100%", c: "var(--surface-success)", tc: "var(--text-success)", t: "Strong" },
     ];
 
     fill.style.width = map[score].w;
     fill.style.background = map[score].c;
     lbl.textContent = map[score].t;
-    lbl.style.color = map[score].c;
+    lbl.style.color = map[score].tc;
+});
+
+["currentPwd", "newPwd", "confirmPwd"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", function () {
+        this.closest(".password-wrap")?.classList.remove("input-error");
+    });
 });
 
 window.handlePasswordChange = function () {
-    const curr = document.getElementById("currentPwd").value.trim();
-    const newP = document.getElementById("newPwd").value.trim();
-    const confirmPwd = document.getElementById("confirmPwd").value.trim();
+    const currEl = document.getElementById("currentPwd");
+    const newEl = document.getElementById("newPwd");
+    const confEl = document.getElementById("confirmPwd");
+
+    const curr = currEl.value.trim();
+    const newP = newEl.value.trim();
+    const confirmPwd = confEl.value.trim();
+
+    currEl.closest(".password-wrap")?.classList.toggle("input-error", !curr);
+    newEl.closest(".password-wrap")?.classList.toggle("input-error", !newP);
+    confEl.closest(".password-wrap")?.classList.toggle("input-error", !confirmPwd);
 
     if (!curr || !newP || !confirmPwd) {
-        showToast("pwdToast", "Please fill all fields.", "#EF4444");
+        showToast("pwdToast", "Please fill all fields.", "var(--text-error)");
         return;
     }
     if (newP !== confirmPwd) {
-        showToast("pwdToast", "Passwords do not match.", "#EF4444");
+        confEl.closest(".password-wrap")?.classList.add("input-error");
+        showToast("pwdToast", "Passwords do not match.", "var(--text-error)");
         return;
     }
     if (newP.length < 8) {
-        showToast("pwdToast", "Password must be at least 8 characters.", "#EF4444");
+        newEl.closest(".password-wrap")?.classList.add("input-error");
+        showToast("pwdToast", "Password must be at least 8 characters.", "var(--text-error)");
         return;
     }
 
-    document.getElementById("currentPwd").value = "";
-    document.getElementById("newPwd").value = "";
-    document.getElementById("confirmPwd").value = "";
+    currEl.value = "";
+    newEl.value = "";
+    confEl.value = "";
     document.getElementById("strengthFill").style.width = "0%";
     document.getElementById("strengthLabel").textContent = "";
-    showToast("pwdToast", "Password updated successfully!", "#22C55E");
+    showToast("pwdToast", "Password updated successfully.", "var(--text-success)");
 };
 
 window.togglePwd = function (inputId, btn) {
     const input = document.getElementById(inputId);
     const isText = input.type === "text";
     input.type = isText ? "password" : "text";
-    btn.style.color = isText ? "#94A3B8" : "#2563EB";
+    btn.style.color = isText ? "var(--icon-subtle)" : "var(--icon-info)";
 };
 
 function showToast(id, msg, color) {
@@ -355,7 +353,7 @@ async function init() {
         return;
     }
 
-    currentUser = await auth.requireAuth(); // redirects to login.html if signed out
+    currentUser = await auth.requireAuth();
 
     try {
         await auth.loadProfile(currentUser.uid);
