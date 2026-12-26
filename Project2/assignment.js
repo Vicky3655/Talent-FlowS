@@ -1,19 +1,8 @@
 /* ══════════════════════════════════════════
-   student-assignment.js
+   assignment.js
    Talent Flow – Student Assignment Page
-   ------------------------------------------------------------
-   Assignments now come from Supabase (via TalentFlowData), matched
-   to this student by their enrolled courses. Submitting saves a
-   link + note into the same `submissions` array the instructor's
-   grading screen already reads from — there's no file-upload
-   storage wired up anywhere in the backend yet, so a link (Drive,
-   GitHub, Figma, etc.) is the real, working way to hand in work
-   today, same as what instructors already see and grade.
 ══════════════════════════════════════════ */
 
-// auth.js is an ES module fetching an external dependency, so there's
-// no hard guarantee window.TalentFlowAuth exists the instant this
-// script runs.
 function waitForTalentFlowAuth(timeoutMs = 8000) {
     if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
     return new Promise((resolve) => {
@@ -30,6 +19,15 @@ function waitForTalentFlowAuth(timeoutMs = 8000) {
     });
 }
 
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 /* ── STATE ── */
 let ASSIGNMENTS = [];
 let currentStudentId = null;
@@ -37,9 +35,9 @@ let notifications = [];
 let activeFilter  = 'all';
 let activeSearch  = '';
 let currentSubmitId = null;
+let hasLoadError = false;
 
 /* ── Helpers ── */
-
 function daysUntil(dateStr) {
     const now  = new Date();
     now.setHours(0, 0, 0, 0);
@@ -61,7 +59,7 @@ function gradeLabel(score) {
     if (score >= 75) return 'Distinction';
     if (score >= 60) return 'Merit';
     if (score >= 50) return 'Pass';
-    return 'Needs Improvement';
+    return 'Needs improvement';
 }
 
 function dueUrgency(days) {
@@ -71,8 +69,6 @@ function dueUrgency(days) {
     return 'normal';
 }
 
-// Maps a raw TalentFlowData assignment (+ this student's submission,
-// if any) into the shape the rest of this file already expects.
 function toUiAssignment(a) {
     const sub = a.submission;
     const max = a.maxScore || 100;
@@ -97,16 +93,70 @@ function toUiAssignment(a) {
     };
 }
 
+function renderLoadingSkeleton() {
+    const grid  = document.getElementById('assignmentsGrid');
+    const empty = document.getElementById('emptyState');
+    if (empty) empty.style.display = 'none';
+    if (!grid) return;
+
+    grid.innerHTML = Array.from({ length: 3 }).map(() => `
+        <div class="skeleton-card" aria-hidden="true">
+            <div style="display:flex;justify-content:space-between;gap:12px;">
+                <div class="skel-block" style="width:65%;height:20px;"></div>
+                <div class="skel-block" style="width:72px;height:20px;border-radius:9999px;"></div>
+            </div>
+            <div style="display:flex;gap:12px;">
+                <div class="skel-block" style="width:120px;height:14px;"></div>
+                <div class="skel-block" style="width:88px;height:14px;"></div>
+            </div>
+            <div class="skel-block" style="width:100%;height:36px;border-radius:8px;"></div>
+        </div>
+    `).join('');
+}
+
 async function loadAssignments() {
     const raw = await TalentFlowData.getAssignmentsForStudent(currentStudentId);
     ASSIGNMENTS = raw.map(toUiAssignment);
 }
 
-/* ── Render assignment cards ── */
+async function fetchAndRender() {
+    hasLoadError = false;
+    renderLoadingSkeleton();
+    try {
+        await loadAssignments();
+    } catch (err) {
+        console.error('Loading assignments failed:', err);
+        hasLoadError = true;
+        showToast('Could not load your assignments. Check your connection.', 'error');
+    }
+    updateChips();
+    renderCards();
+}
 
+/* ── Render assignment cards ── */
 function renderCards() {
-    const grid  = document.getElementById('assignmentsGrid');
-    const empty = document.getElementById('emptyState');
+    const grid         = document.getElementById('assignmentsGrid');
+    const empty        = document.getElementById('emptyState');
+    const emptyIconBox = document.getElementById('emptyIconBox');
+    const emptyHeading = document.getElementById('emptyHeading');
+    const emptyDesc    = document.getElementById('emptyDesc');
+    const emptyBtn     = document.getElementById('emptyActionBtn');
+
+    if (hasLoadError) {
+        grid.innerHTML = '';
+        empty.style.display = 'flex';
+        emptyIconBox?.classList.add('error');
+        if (emptyHeading) emptyHeading.textContent = 'Unable to load assignments';
+        if (emptyDesc)    emptyDesc.textContent    = 'Check your connection and try loading your assignments again.';
+        if (emptyBtn) {
+            emptyBtn.style.display = 'inline-flex';
+            emptyBtn.textContent = 'Try again';
+            emptyBtn.onclick = fetchAndRender;
+        }
+        return;
+    }
+
+    emptyIconBox?.classList.remove('error');
 
     const filtered = ASSIGNMENTS.filter(a => {
         const matchFilter = activeFilter === 'all' || a.status === activeFilter;
@@ -119,9 +169,23 @@ function renderCards() {
 
     if (filtered.length === 0) {
         empty.style.display = 'flex';
-        empty.querySelector('p').textContent = ASSIGNMENTS.length
-            ? 'No assignments found'
-            : "Nothing here yet — assignments from your enrolled courses will show up here.";
+        if (ASSIGNMENTS.length > 0) {
+            if (emptyHeading) emptyHeading.textContent = 'No matching assignments';
+            if (emptyDesc)    emptyDesc.textContent    = 'No assignments match your current filter or search query.';
+            if (emptyBtn) {
+                emptyBtn.style.display = 'inline-flex';
+                emptyBtn.textContent = 'Show all assignments';
+                emptyBtn.onclick = () => {
+                    activeSearch = '';
+                    document.getElementById('searchInput').value = '';
+                    setFilter('all');
+                };
+            }
+        } else {
+            if (emptyHeading) emptyHeading.textContent = 'No assignments yet';
+            if (emptyDesc)    emptyDesc.textContent    = 'Assignments from your enrolled courses will appear here once published.';
+            if (emptyBtn)     emptyBtn.style.display   = 'none';
+        }
         return;
     }
     empty.style.display = 'none';
@@ -144,13 +208,13 @@ function buildCard(a, idx) {
 
     const card = document.createElement('div');
     card.className = `asgn-card status-${a.status}`;
-    card.style.animationDelay = `${idx * 55}ms`;
+    card.style.animationDelay = `${idx * 45}ms`;
 
     const statusLabels = { pending: 'Pending', submitted: 'Submitted', graded: 'Graded', late: 'Late' };
 
     let topHTML = `
         <div class="card-top">
-            <p class="card-title">${a.title}</p>
+            <p class="card-title">${escapeHtml(a.title)}</p>
             <span class="status-badge ${a.status}">${statusLabels[a.status]}</span>
         </div>`;
 
@@ -169,16 +233,16 @@ function buildCard(a, idx) {
     topHTML += `
         <div class="card-meta">
             <div class="meta-item">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
                 </svg>
-                <strong>${a.course}</strong>
+                <strong>${escapeHtml(a.course)}</strong>
             </div>
             <div class="meta-item${urgencyClass}">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
                 </svg>
-                <strong>${dueText}</strong>
+                <strong>${escapeHtml(dueText)}</strong>
             </div>
         </div>`;
 
@@ -196,10 +260,10 @@ function buildCard(a, idx) {
     } else if (a.status === 'submitted') {
         topHTML += `
             <div class="card-submitted">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
                 </svg>
-                Submitted ${formatDateTime(a.submittedAt)} · awaiting grading
+                <span>Submitted ${formatDateTime(a.submittedAt)} · awaiting grading</span>
             </div>`;
     }
 
@@ -208,8 +272,8 @@ function buildCard(a, idx) {
     if (a.status === 'pending' || a.status === 'late') {
         footerHTML += `
             <button class="btn-submit" data-id="${a.id}">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
                 </svg>
                 Submit
             </button>`;
@@ -219,10 +283,10 @@ function buildCard(a, idx) {
     } else if (a.status === 'graded') {
         footerHTML += `
             <button class="btn-view-grade" data-id="${a.id}">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/>
                 </svg>
-                View Grade
+                View grade
             </button>`;
     }
 
@@ -230,9 +294,9 @@ function buildCard(a, idx) {
 
     card.innerHTML = topHTML + footerHTML;
 
-    const submitBtn     = card.querySelector('.btn-submit');
-    const resubmitBtn   = card.querySelector('.btn-resubmit');
-    const viewGradeBtn  = card.querySelector('.btn-view-grade');
+    const submitBtn    = card.querySelector('.btn-submit');
+    const resubmitBtn  = card.querySelector('.btn-resubmit');
+    const viewGradeBtn = card.querySelector('.btn-view-grade');
 
     if (submitBtn)    submitBtn.addEventListener('click',    () => openSubmitModal(a.id));
     if (resubmitBtn)  resubmitBtn.addEventListener('click',  () => openSubmitModal(a.id));
@@ -258,8 +322,8 @@ function openSubmitModal(id) {
     document.getElementById('submitModalCourse').textContent = a.course;
     const days = daysUntil(a.dueDate);
     let dueText = `Due ${formatDate(a.dueDate)}`;
-    if (days < 0) dueText += ` — ${Math.abs(days)} day${Math.abs(days) !== 1 ? 's' : ''} overdue`;
-    else if (days === 0) dueText += ' — Due today';
+    if (days < 0) dueText += ` (${Math.abs(days)} day${Math.abs(days) !== 1 ? 's' : ''} overdue)`;
+    else if (days === 0) dueText += ' (Due today)';
     document.getElementById('submitModalDue').textContent = dueText;
 
     document.getElementById('submitLink').value = '';
@@ -273,10 +337,6 @@ function closeSubmitModal() {
     currentSubmitId = null;
 }
 
-/* ── Notify the instructor a submission came in ──────────────
-   Backed by notifications-store.js — lights up the red dot on
-   the instructor's Assignments sidebar icon. Never blocks the
-   submission itself if this fails. ─────────────────────────── */
 function notifyInstructorOfSubmission(assignment) {
     if (!window.TalentFlowNotifications || !assignment.instructorId) return;
     const student = TalentFlowNotifications.resolveStudentIdentity();
@@ -296,7 +356,10 @@ async function handleSubmit() {
     const link = document.getElementById('submitLink').value.trim();
     const note = document.getElementById('submitNote').value.trim();
 
-    if (!link && !note) { showToast('Add a link or a note before submitting', 'warning'); return; }
+    if (!link && !note) {
+        showToast('Add a link or a note before submitting.', 'warning');
+        return;
+    }
 
     const a = ASSIGNMENTS.find(a => a.id === currentSubmitId);
     if (!a) return;
@@ -310,11 +373,11 @@ async function handleSubmit() {
         closeSubmitModal();
         updateChips();
         renderCards();
-        showToast(`"${a.title}" submitted successfully!`, 'success');
+        showToast(`"${a.title}" submitted successfully.`, 'success');
 
         addNotification({
             type: 'submit',
-            title: 'Assignment Submitted',
+            title: 'Assignment submitted',
             text: `"${a.title}" is now waiting on your instructor to grade it.`,
             time: 'Just now',
         });
@@ -322,7 +385,7 @@ async function handleSubmit() {
         notifyInstructorOfSubmission(a);
     } catch (err) {
         console.error('Submitting assignment failed:', err);
-        showToast('Could not submit — please try again', 'error');
+        showToast('Could not submit. Please try again.', 'error');
     } finally {
         confirmBtn.disabled = false;
     }
@@ -341,9 +404,9 @@ function openGradeModal(id) {
     document.getElementById('feedbackText').textContent      = a.feedback || 'No feedback provided.';
 
     const circle = document.getElementById('gradeCircle');
-    if (a.grade >= 75)       circle.style.boxShadow = '0 0 0 4px #BBF7D0';
-    else if (a.grade >= 60)  circle.style.boxShadow = '0 0 0 4px #FEF08A';
-    else                     circle.style.boxShadow = '0 0 0 4px #FECACA';
+    if (a.grade >= 75)      circle.style.borderColor = 'var(--border-success)';
+    else if (a.grade >= 60) circle.style.borderColor = 'var(--border-warning)';
+    else                    circle.style.borderColor = 'var(--border-error)';
 
     document.getElementById('gradeModal').classList.add('open');
 }
@@ -373,11 +436,11 @@ function renderNotifications() {
 
     list.innerHTML = notifications.map(n => `
         <div class="np-item ${n.unread ? 'unread' : ''}">
-            <div class="np-dot ${n.type}"></div>
+            <div class="np-dot ${n.type}" aria-hidden="true"></div>
             <div class="np-body">
-                <p class="np-title">${n.title}</p>
-                <p class="np-text">${n.text}</p>
-                <p class="np-time">${n.time}</p>
+                <p class="np-title">${escapeHtml(n.title)}</p>
+                <p class="np-text">${escapeHtml(n.text)}</p>
+                <p class="np-time">${escapeHtml(n.time)}</p>
             </div>
         </div>
     `).join('');
@@ -386,19 +449,19 @@ function renderNotifications() {
 /* ── Toast ── */
 function showToast(msg, type = 'success') {
     const icons = {
-        success: `<svg fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`,
-        info:    `<svg fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>`,
-        warning: `<svg fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>`,
-        error:   `<svg fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>`,
+        success: `<svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.75 6 6 9-13.5"/></svg>`,
+        info:    `<svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>`,
+        warning: `<svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>`,
+        error:   `<svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>`,
     };
 
     const t = document.createElement('div');
     t.className = `toast toast-${type}`;
-    t.innerHTML = `${icons[type] || ''}<span>${msg}</span>`;
+    t.innerHTML = `${icons[type] || ''}<span>${escapeHtml(msg)}</span>`;
     document.getElementById('toastContainer').appendChild(t);
 
     setTimeout(() => {
-        t.style.animation = 'toastOut 0.3s ease forwards';
+        t.style.animation = 'toastOut 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards';
         t.addEventListener('animationend', () => t.remove());
     }, 4000);
 }
@@ -447,6 +510,7 @@ function setupNavPopups() {
 /* ── DOMContentLoaded ── */
 document.addEventListener('DOMContentLoaded', async () => {
     setupNavPopups();
+    renderLoadingSkeleton();
 
     document.getElementById('filterTabs').addEventListener('click', e => {
         const pill = e.target.closest('.tab-pill');
@@ -480,13 +544,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const auth = await waitForTalentFlowAuth();
     if (!auth) {
-        showToast("Couldn't connect — please refresh the page.", 'error');
+        hasLoadError = true;
+        renderCards();
+        showToast('Could not connect. Please refresh the page.', 'error');
         return;
     }
 
     let user;
     try {
-        user = await auth.requireAuth(); // redirects to login.html if signed out
+        user = await auth.requireAuth();
     } catch (err) {
         console.error('Auth check failed:', err);
         return;
@@ -494,13 +560,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!user) return;
     currentStudentId = user.uid;
 
-    try {
-        await loadAssignments();
-    } catch (err) {
-        console.error('Loading assignments failed:', err);
-        showToast('Could not load your assignments — check your connection', 'error');
-    }
-
-    updateChips();
-    renderCards();
+    await fetchAndRender();
 });
