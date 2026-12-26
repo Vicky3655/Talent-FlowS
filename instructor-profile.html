@@ -8,34 +8,56 @@
     <script src="profile.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
-    <title>Instructor Profile — Talent Flow</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Instructor Profile – Talent Flow</title>
 </head>
 <body data-profile-page="instructor">
 
     <header class="topbar">
-        <span class="brand">Talent Flow</span>
+        <a href="instructor-dashboard.html" class="brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+            </svg>
+            <span>Talent Flow</span>
+        </a>
         <div class="topbar-actions">
-            <div class="avatar" style="margin-right:4px">
+            <div class="avatar">
                 <img id="nav-avatar-img" src="" alt="Profile">
             </div>
             <span class="role-badge" id="roleBadge">Instructor</span>
-            <button type="button" class="btn-link" id="logoutBtn">Log Out</button>
+            <button type="button" class="btn-link" id="logoutBtn">Log out</button>
         </div>
     </header>
 
     <main class="profile-shell">
 
-        <!-- ── LOADING STATE ────────────────────────────────────── -->
-        <div class="profile-loading" id="profileLoading">
-            <div class="loading-spinner" aria-hidden="true"></div>
-            <p>Loading your profile…</p>
+        <!-- ── LOADING SKELETON STATE ─────────────────────────── -->
+        <div class="profile-loading" id="profileLoading" aria-label="Loading your profile">
+            <div class="profile-card skeleton-card" aria-hidden="true">
+                <div class="skel-banner"></div>
+                <div class="profile-card-main">
+                    <div class="skel-avatar"></div>
+                    <div class="skel-block" style="width:180px;height:24px;margin:16px auto 8px;"></div>
+                    <div class="skel-block" style="width:140px;height:16px;margin:0 auto 16px;"></div>
+                    <div class="skel-block" style="width:85%;height:14px;margin:0 auto 8px;"></div>
+                    <div class="skel-block" style="width:65%;height:14px;margin:0 auto 24px;"></div>
+                    <div class="skel-meta-row">
+                        <div class="skel-block" style="width:96px;height:36px;"></div>
+                        <div class="skel-block" style="width:160px;height:36px;"></div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ── ERROR STATE ──────────────────────────────────────── -->
         <div class="profile-error" id="profileError" hidden>
-            <div class="profile-error-icon" aria-hidden="true">!</div>
-            <p id="profileErrorText">We couldn't load your profile. Please check your connection.</p>
+            <div class="profile-error-icon" aria-hidden="true">
+                <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/>
+                </svg>
+            </div>
+            <h2>Unable to load profile</h2>
+            <p id="profileErrorText">Could not load your profile. Please check your connection and try again.</p>
             <button type="button" class="btn-secondary" id="profileRetryBtn">Try again</button>
         </div>
 
@@ -63,64 +85,64 @@
                     <div class="profile-tags" id="viewExpertise"></div>
 
                     <div class="profile-section">
-                        <h3>Education &amp; Certifications</h3>
+                        <h3>Education and certifications</h3>
                         <p id="viewEducation"></p>
                     </div>
 
                     <div class="profile-links" id="viewLinks"></div>
 
                     <div class="profile-actions">
-                        <button type="button" class="btn-primary" id="editProfileBtn">Edit Profile</button>
+                        <button type="button" class="btn-primary" id="editProfileBtn">Edit profile</button>
                     </div>
                 </div>
             </div>
-            <a class="profile-continue" href="courses.html">Continue to Courses →</a>
+            <a class="profile-continue" href="courses.html">Continue to courses</a>
         </section>
 
         <!-- ── FORM / FILL MODE ────────────────────────────────── -->
         <section id="profileFormSection" hidden>
             <div class="form-card">
-                <h1>Complete Your Instructor Profile</h1>
-                <p class="form-sub">These details will be shown on your public instructor profile so students know who they're learning from.</p>
+                <h1>Complete your instructor profile</h1>
+                <p class="form-sub">These details appear on your public instructor profile so students know who they are learning from.</p>
 
                 <form id="profileForm">
                     <div class="avatar-field">
                         <img class="avatar-preview" id="avatarPreview" src="" alt="Avatar preview">
-                        <label class="avatar-upload-btn" for="avatarInput">Upload Photo</label>
+                        <label class="avatar-upload-btn" for="avatarInput">Upload photo</label>
                         <input type="file" id="avatarInput" accept="image/*" hidden>
                     </div>
 
-                    <label for="fullName">Full Name</label>
-                    <input type="text" id="fullName" placeholder="e.g. Dr. Amara Eze">
+                    <label for="fullName">Full name</label>
+                    <input type="text" id="fullName" placeholder="Dr. Amara Eze">
 
-                    <label for="title">Professional Title</label>
-                    <input type="text" id="title" placeholder="e.g. Senior Data Science Instructor">
+                    <label for="title">Professional title</label>
+                    <input type="text" id="title" placeholder="Senior Data Science Instructor">
 
-                    <label for="bio">About You</label>
-                    <textarea id="bio" rows="4" placeholder="Tell students about your background, teaching style, and what you're passionate about…"></textarea>
+                    <label for="bio">About you</label>
+                    <textarea id="bio" rows="4" placeholder="Tell students about your background, teaching style, and areas of focus"></textarea>
 
-                    <label for="expertise">Areas of Expertise</label>
-                    <input type="text" id="expertise" placeholder="e.g. Python, Machine Learning, Data Visualization">
+                    <label for="expertise">Areas of expertise</label>
+                    <input type="text" id="expertise" placeholder="Python, Machine Learning, Data Visualization">
                     <p class="form-hint">Separate each skill with a comma.</p>
 
-                    <label for="experience">Years of Experience</label>
-                    <input type="number" id="experience" min="0" max="60" placeholder="e.g. 6">
+                    <label for="experience">Years of experience</label>
+                    <input type="number" id="experience" min="0" max="60" placeholder="6">
 
-                    <label for="education">Education &amp; Certifications</label>
-                    <textarea id="education" rows="3" placeholder="e.g. PhD in Computer Science — Stanford University"></textarea>
+                    <label for="education">Education and certifications</label>
+                    <textarea id="education" rows="3" placeholder="PhD in Computer Science, Stanford University"></textarea>
 
                     <div class="form-row">
                         <div>
                             <label for="linkedin">LinkedIn</label>
-                            <input type="url" id="linkedin" placeholder="https://linkedin.com/in/…">
+                            <input type="url" id="linkedin" placeholder="https://linkedin.com/in/username">
                         </div>
                         <div>
                             <label for="website">Website</label>
-                            <input type="url" id="website" placeholder="https://…">
+                            <input type="url" id="website" placeholder="https://example.com">
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-primary full">Save Profile</button>
+                    <button type="submit" class="btn-primary full">Save profile</button>
                 </form>
             </div>
         </section>
