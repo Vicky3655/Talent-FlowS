@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="student-dashboard.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
     <script type="module" src="auth.js"></script>
     <script type="module" src="data-store.js"></script>
     <script src="nav-avatar.js"></script>
@@ -16,28 +16,28 @@
 
 <!-- ══ NAV ══ -->
 <nav>
-    <div class="logo">
-        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <a href="student-dashboard.html" class="logo">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
         </svg>
         <span>Talent Flow</span>
-    </div>
+    </a>
 
     <div class="nav-center">
         <div class="breadcrumb">
             <span class="bc-root">Dashboard</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
             <span class="bc-current">Overview</span>
         </div>
     </div>
 
     <div class="nav-right">
-        <button class="nav-icon-btn notif-btn" id="notifBtn">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/>
+        <button class="nav-icon-btn notif-btn" id="notifBtn" aria-label="Notifications">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/>
             </svg>
-            <span class="notif-badge">0</span>
+            <span class="notif-badge" data-count="0">0</span>
         </button>
         <div class="avatar-wrap" id="avatarBtn">
             <img src="" alt="Student">
@@ -53,28 +53,27 @@
             </div>
             <div class="pp-divider"></div>
             <a href="student-profile.html" class="pp-item">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 Profile
             </a>
             <a href="courses.html" class="pp-item">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z"/></svg>
-                My Courses
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z"/></svg>
+                My courses
             </a>
             <a href="settings.html" class="pp-item">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75a4.5 4.5 0 0 1-4.884 4.484c-1.076-.091-2.264.071-2.95.904l-7.152 8.684a2.548 2.548 0 1 1-3.586-3.586l8.684-7.152c.833-.686.995-1.874.904-2.95a4.5 4.5 0 0 1 6.336-4.486l-3.276 3.276a3.004 3.004 0 0 0 2.25 2.25l3.276-3.276c.256.565.398 1.192.398 1.852Z"/></svg>
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21.75 6.75a4.5 4.5 0 0 1-4.884 4.484c-1.076-.091-2.264.071-2.95.904l-7.152 8.684a2.548 2.548 0 1 1-3.586-3.586l8.684-7.152c.833-.686.995-1.874.904-2.95a4.5 4.5 0 0 1 6.336-4.486l-3.276 3.276a3.004 3.004 0 0 0 2.25 2.25l3.276-3.276c.256.565.398 1.192.398 1.852Z"/></svg>
                 Settings
             </a>
             <div class="pp-divider"></div>
             <a href="#" class="pp-item" id="navLogoutLink">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75"/></svg>
-                Log Out
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75"/></svg>
+                Log out
             </a>
         </div>
     </div>
 
-    <!-- Mobile hamburger -->
-    <button class="hamburger-btn" id="hamburgerBtn">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Toggle navigation">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 6h16M4 12h16M4 18h16"/>
         </svg>
     </button>
@@ -82,23 +81,22 @@
 
 <!-- ══ SIDEBAR ══ -->
 <aside class="sidebar" id="sidebar">
-     <a href="student-dashboard.html" class="sidebar-link active" data-tip="Dashboard">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-        </a>
+    <a href="student-dashboard.html" class="sidebar-link active" data-tip="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    </a>
     <a href="courses.html" class="sidebar-link" data-tip="Courses">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z"/>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z"/>
         </svg>
     </a>
     <a href="assignment.html" class="sidebar-link" data-tip="Assignments">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v5.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v5.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
         </svg>
     </a>
-
     <a href="settings.html" class="sidebar-link" data-tip="Settings">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75a4.5 4.5 0 0 1-4.884 4.484c-1.076-.091-2.264.071-2.95.904l-7.152 8.684a2.548 2.548 0 1 1-3.586-3.586l8.684-7.152c.833-.686.995-1.874.904-2.95a4.5 4.5 0 0 1 6.336-4.486l-3.276 3.276a3.004 3.004 0 0 0 2.25 2.25l3.276-3.276c.256.565.398 1.192.398 1.852Z"/>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.75 6.75a4.5 4.5 0 0 1-4.884 4.484c-1.076-.091-2.264.071-2.95.904l-7.152 8.684a2.548 2.548 0 1 1-3.586-3.586l8.684-7.152c.833-.686.995-1.874.904-2.95a4.5 4.5 0 0 1 6.336-4.486l-3.276 3.276a3.004 3.004 0 0 0 2.25 2.25l3.276-3.276c.256.565.398 1.192.398 1.852Z"/>
         </svg>
     </a>
 </aside>
@@ -106,141 +104,151 @@
 
 <!-- ══ MAIN CONTENT ══ -->
 <main class="content">
+    <div class="content-container">
 
-    <!-- Welcome Banner -->
-    <div class="welcome-banner" id="welcomeBanner">
-        <div class="wb-left">
-            <p class="wb-greeting" id="greeting">Good morning,</p>
-            <h2 class="wb-name"></h2>
-            <p class="wb-sub">You're all set — enroll in a course to get started.</p>
-        </div>
-        <div class="wb-right">
-            <div class="wb-streak">
-                <span class="streak-flame">🔥</span>
-                <div>
-                    <p class="streak-count" id="streakCount">0</p>
-                    <p class="streak-label">Day Streak</p>
-                </div>
+        <!-- Welcome Banner -->
+        <div class="welcome-banner" id="welcomeBanner">
+            <div class="wb-left">
+                <p class="wb-greeting" id="greeting">Good morning</p>
+                <h2 class="wb-name">Student</h2>
+                <p class="wb-sub">You are all set. Enroll in a course to get started.</p>
             </div>
-            <button class="dismiss-btn" id="dismissBanner">×</button>
-        </div>
-        <div class="wb-decoration"></div>
-    </div>
-
-    <!-- ── QUICK STATS ── -->
-    <div class="quick-stats" id="quickStats">
-
-        <div class="qs-card" style="--delay:0ms">
-            <div class="qs-icon" style="--c:#EFF6FF;--ic:#2563EB">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
-                </svg>
-            </div>
-            <div class="qs-data">
-                <p class="qs-label">Enrolled Courses</p>
-                <p class="qs-value" data-target="0">0</p>
-            </div>
-            <canvas class="qs-spark" width="80" height="36" data-points="0,0,0,0,0"></canvas>
-        </div>
-
-        <div class="qs-card" style="--delay:80ms">
-            <div class="qs-icon" style="--c:#F0FDF4;--ic:#16A34A">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
-                </svg>
-            </div>
-            <div class="qs-data">
-                <p class="qs-label">Assignments Done</p>
-                <p class="qs-value" data-target="0">0</p>
-            </div>
-            <canvas class="qs-spark" width="80" height="36" data-points="0,0,0,0,0"></canvas>
-        </div>
-
-        <div class="qs-card" style="--delay:160ms">
-            <div class="qs-icon" style="--c:#FFF7ED;--ic:#EA580C">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
-                </svg>
-            </div>
-            <div class="qs-data">
-                <p class="qs-label">Assignments Pending</p>
-                <p class="qs-value" data-target="0">0</p>
-            </div>
-            <canvas class="qs-spark" width="80" height="36" data-points="0,0,0,0,0"></canvas>
-        </div>
-
-        <div class="qs-card" style="--delay:240ms">
-            <div class="qs-icon" style="--c:#FAF5FF;--ic:#7C3AED">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/>
-                </svg>
-            </div>
-            <div class="qs-data">
-                <p class="qs-label">Avg. Grade</p>
-                <p class="qs-value" data-target="0" data-suffix="%">0%</p>
-            </div>
-            <canvas class="qs-spark" width="80" height="36" data-points="0,0,0,0,0"></canvas>
-        </div>
-    </div>
-
-    <!-- ── TWO-COLUMN LAYOUT ── -->
-    <div class="two-col">
-
-        <!-- LEFT COLUMN -->
-        <div class="col-left">
-
-            <!-- Active Courses -->
-            <section class="section-card">
-                <div class="sc-header">
-                    <h3>Active Courses</h3>
-                    <a href="courses.html" class="sc-link">View all →</a>
-                </div>
-                <div class="courses-list" id="coursesList"></div>
-            </section>
-
-            <!-- Assignments -->
-            <section class="section-card">
-                <div class="sc-header">
-                    <h3>Assignments</h3>
-                    <div class="tab-pills" id="assignTabs">
-                        <button class="tab-pill active" data-tab="pending">Pending</button>
-                        <button class="tab-pill" data-tab="submitted">Submitted</button>
-                        <button class="tab-pill" data-tab="graded">Graded</button>
+            <div class="wb-right">
+                <div class="wb-streak">
+                    <div class="streak-icon" aria-hidden="true">
+                        <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="streak-count" id="streakCount">0</p>
+                        <p class="streak-label">Day streak</p>
                     </div>
                 </div>
-                <div class="assign-list" id="assignList"></div>
-            </section>
-
+                <button class="dismiss-btn" id="dismissBanner" aria-label="Dismiss banner">
+                    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 18 18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
         </div>
 
-        <!-- RIGHT COLUMN -->
-        <div class="col-right">
+        <!-- ── QUICK STATS ── -->
+        <div class="quick-stats" id="quickStats">
 
-            <!-- Upcoming Deadlines -->
-            <section class="section-card">
-                <div class="sc-header">
-                    <h3>Upcoming Deadlines</h3>
-                    <span id="deadlineCount" class="badge-pill red">0</span>
+            <div class="qs-card" style="--delay:0ms">
+                <div class="qs-icon" style="--c:var(--surface-info-subtle);--ic:var(--icon-info)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
+                    </svg>
                 </div>
-                <div class="deadline-list" id="deadlineList"></div>
-            </section>
+                <div class="qs-data">
+                    <p class="qs-label">Enrolled courses</p>
+                    <p class="qs-value" data-target="0">0</p>
+                </div>
+                <canvas class="qs-spark" width="80" height="32" data-points="0,0,0,0,0"></canvas>
+            </div>
 
+            <div class="qs-card" style="--delay:60ms">
+                <div class="qs-icon" style="--c:var(--surface-success-subtle);--ic:var(--icon-success)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                    </svg>
+                </div>
+                <div class="qs-data">
+                    <p class="qs-label">Assignments done</p>
+                    <p class="qs-value" data-target="0">0</p>
+                </div>
+                <canvas class="qs-spark" width="80" height="32" data-points="0,0,0,0,0"></canvas>
+            </div>
+
+            <div class="qs-card" style="--delay:120ms">
+                <div class="qs-icon" style="--c:var(--surface-warning-subtle);--ic:var(--icon-warning)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                    </svg>
+                </div>
+                <div class="qs-data">
+                    <p class="qs-label">Assignments pending</p>
+                    <p class="qs-value" data-target="0">0</p>
+                </div>
+                <canvas class="qs-spark" width="80" height="32" data-points="0,0,0,0,0"></canvas>
+            </div>
+
+            <div class="qs-card" style="--delay:180ms">
+                <div class="qs-icon" style="--c:var(--surface-accent-subtle);--ic:var(--icon-accent)">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/>
+                    </svg>
+                </div>
+                <div class="qs-data">
+                    <p class="qs-label">Average grade</p>
+                    <p class="qs-value" data-target="0" data-suffix="%">0%</p>
+                </div>
+                <canvas class="qs-spark" width="80" height="32" data-points="0,0,0,0,0"></canvas>
+            </div>
+        </div>
+
+        <!-- ── TWO-COLUMN LAYOUT ── -->
+        <div class="two-col">
+
+            <!-- LEFT COLUMN -->
+            <div class="col-left">
+
+                <!-- Active Courses -->
+                <section class="section-card">
+                    <div class="sc-header">
+                        <h3>Active courses</h3>
+                        <a href="courses.html" class="sc-link">View all</a>
+                    </div>
+                    <div class="courses-list" id="coursesList"></div>
+                </section>
+
+                <!-- Assignments -->
+                <section class="section-card">
+                    <div class="sc-header">
+                        <h3>Assignments</h3>
+                        <div class="tab-pills" id="assignTabs">
+                            <button class="tab-pill active" data-tab="pending">Pending</button>
+                            <button class="tab-pill" data-tab="submitted">Submitted</button>
+                            <button class="tab-pill" data-tab="graded">Graded</button>
+                        </div>
+                    </div>
+                    <div class="assign-list" id="assignList"></div>
+                </section>
+
+            </div>
+
+            <!-- RIGHT COLUMN -->
+            <div class="col-right">
+
+                <!-- Upcoming Deadlines -->
+                <section class="section-card">
+                    <div class="sc-header">
+                        <h3>Upcoming deadlines</h3>
+                        <span id="deadlineCount" class="badge-pill red">0</span>
+                    </div>
+                    <div class="deadline-list" id="deadlineList"></div>
+                </section>
+
+            </div>
         </div>
     </div>
 </main>
 
 <!-- ══ SUBMIT ASSIGNMENT MODAL ══ -->
-<div class="modal" id="submitModal">
+<div class="modal" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-content">
-        <button class="close-btn" id="closeModal">×</button>
-        <h2 id="modalTitle">Submit Assignment</h2>
+        <button class="close-btn" id="closeModal" aria-label="Close modal">×</button>
+        <h2 id="modalTitle">Submit assignment</h2>
         <p id="modalCourse" class="modal-course-label"></p>
 
-        <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px">Link to your work</label>
-        <input type="url" id="submitLink" placeholder="https://…" style="width:100%;padding:10px 14px;border:1px solid #E2E8F0;border-radius:10px;font-size:14px;font-family:inherit;outline:none;margin-bottom:14px">
+        <label class="modal-field-label" for="submitLink">Link to your work</label>
+        <input class="modal-url-input" type="url" id="submitLink" placeholder="https://example.com/submission">
 
-        <textarea id="submitNote" placeholder="Add a note for your instructor (optional)..." rows="3"></textarea>
-        <button class="submit-btn" id="confirmSubmit">Submit Assignment</button>
+        <label class="modal-field-label" for="submitNote">Note for instructor (optional)</label>
+        <textarea id="submitNote" placeholder="Add a note for your instructor" rows="3"></textarea>
+        <button class="submit-btn" id="confirmSubmit">Submit assignment</button>
     </div>
 </div>
 
