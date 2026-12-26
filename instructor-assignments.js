@@ -3,9 +3,6 @@
    instructor-assignments.js
 ═══════════════════════════════════════════════════════════ */
 
-// auth.js is an ES module fetching an external dependency, so there's
-// no hard guarantee window.TalentFlowAuth exists the instant this
-// script runs. Poll briefly instead of assuming it's already there.
 function waitForTalentFlowAuth(timeoutMs = 8000) {
     if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
     return new Promise((resolve) => {
@@ -43,11 +40,11 @@ function applyProfileToNav() {
 /* ── QUICK FEEDBACK TEMPLATES ─────────────────────────────── */
 
 const QUICK_FEEDBACK = [
-    'Great work overall!',
-    'Well-structured submission.',
+    'Great work overall.',
+    'Well structured submission.',
     'Needs more detail.',
     'Please revise and resubmit.',
-    'Outstanding effort!',
+    'Outstanding effort.',
     'Missing key requirements.',
     'Excellent research depth.',
     'Review the rubric criteria.',
@@ -55,33 +52,61 @@ const QUICK_FEEDBACK = [
 
 /* ── STATE ───────────────────────────────────────────────── */
 
-let assignments = [];          // populated from Supabase once auth resolves — see init() below
-let enrolledStudents = [];     // real students enrolled in this instructor's courses
-let courseOptions = [];        // [{id, title}] this instructor's real courses
+let assignments = [];
+let enrolledStudents = [];
+let courseOptions = [];
 let currentInstructorId = null;
 let currentFilter = 'all';
 let currentSearch = '';
 let sortField = 'title';
 let sortAsc   = true;
-let activeGradeAssignmentId = null; // which assignment is open in grade modal
+let activeGradeAssignmentId = null;
+let hasLoadError = false;
 
-/* ── STORAGE ─────────────────────────────────────────────── */
-// Supabase owns persistence now (see data-store.js). Each mutation
-// below calls TalentFlowData directly, since every edit here only
-// touches its own row.
+/* ── LOADING / ERROR VIEW HELPERS ────────────────────────── */
+
+function renderTableSkeleton() {
+    const body = document.getElementById('tableBody');
+    const wrap = document.getElementById('tableWrap');
+    const empty = document.getElementById('emptyState');
+    if (wrap) wrap.style.display = '';
+    if (empty) empty.style.display = 'none';
+    if (!body) return;
+
+    body.innerHTML = Array.from({ length: 4 }).map(() => `
+        <div class="skeleton-row" aria-hidden="true">
+            <div style="display:flex;flex-direction:column;gap:8px;">
+                <div class="skel-block" style="width:65%;height:16px;"></div>
+                <div class="skel-block" style="width:40%;height:12px;"></div>
+            </div>
+            <div class="skel-due skel-block" style="width:88px;height:16px;"></div>
+            <div class="skel-sub skel-block" style="width:84px;height:24px;border-radius:9999px;"></div>
+            <div class="skel-status skel-block" style="width:72px;height:24px;border-radius:9999px;"></div>
+            <div style="display:flex;gap:8px;">
+                <div class="skel-block" style="width:56px;height:28px;border-radius:6px;"></div>
+                <div class="skel-block" style="width:48px;height:28px;border-radius:6px;"></div>
+            </div>
+        </div>
+    `).join('');
+}
+
+/* ── INITIALIZATION ──────────────────────────────────────── */
 
 async function init() {
     applyProfileToNav();
+    renderTableSkeleton();
 
     const auth = await waitForTalentFlowAuth();
     if (!auth) {
-        showToast('⚠️ Could not connect — please refresh the page');
+        hasLoadError = true;
+        showToast('Could not connect. Please refresh the page.', 'error');
+        render();
         return;
     }
 
     let user;
     try {
-        user = await auth.requireAuth(); // redirects to login.html if signed out
+        user = await auth.requireAuth();
     } catch (err) {
         console.error('Auth check failed:', err);
         return;
@@ -89,6 +114,12 @@ async function init() {
     if (!user) return;
     currentInstructorId = user.uid;
 
+    await fetchAndRender();
+}
+
+async function fetchAndRender() {
+    hasLoadError = false;
+    renderTableSkeleton();
     try {
         const [loadedAssignments, courses, students] = await Promise.all([
             TalentFlowData.getAssignments(currentInstructorId),
@@ -103,7 +134,8 @@ async function init() {
         enrolledStudents = students;
     } catch (err) {
         console.error('Loading assignments failed:', err);
-        showToast('Could not load assignments — check your connection');
+        hasLoadError = true;
+        showToast('Could not load assignments. Check your connection.', 'error');
     }
 
     populateCourseSelect();
@@ -114,7 +146,7 @@ function populateCourseSelect() {
     const sel = document.getElementById('f-course');
     if (!sel) return;
     const current = sel.value;
-    sel.innerHTML = '<option value="">Select a course…</option>' +
+    sel.innerHTML = '<option value="">Select a course</option>' +
         courseOptions.map(c => `<option value="${escapeHtml(c.title)}">${escapeHtml(c.title)}</option>`).join('');
     if (current && courseOptions.some(c => c.title === current)) sel.value = current;
 }
@@ -144,8 +176,6 @@ function escapeHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
-function uid() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-
 function getStudent(id) {
     return enrolledStudents.find(s => s.id === id) || { id, name: 'Unknown Student', avatar: '' };
 }
@@ -161,12 +191,6 @@ function pendingCount(a) {
 
 function gradedCount(a) {
     return a.submissions.filter(s => s.score !== null).length;
-}
-
-function avgScore(a) {
-    const graded = a.submissions.filter(s => s.score !== null);
-    if (!graded.length) return null;
-    return Math.round(graded.reduce((sum, s) => sum + s.score, 0) / graded.length);
 }
 
 /* ── RENDER: SUMMARY CARDS ───────────────────────────────── */
@@ -190,8 +214,8 @@ function renderSummaryCards() {
 function animateNumber(id, target) {
     const el = document.getElementById(id);
     if (!el) return;
-    const start = parseInt(el.textContent) || 0;
-    const dur = 600;
+    const start = parseInt(el.textContent, 10) || 0;
+    const dur = 500;
     const t0  = performance.now();
     const step = now => {
         const p = Math.min((now - t0) / dur, 1);
@@ -206,7 +230,26 @@ function animateNumber(id, target) {
 
 function renderTable() {
     const body = document.getElementById('tableBody');
+    const wrap = document.getElementById('tableWrap');
     const empty = document.getElementById('emptyState');
+    const emptyIcon = document.getElementById('emptyIcon');
+    const emptyHeading = document.getElementById('emptyHeading');
+    const emptyDesc = document.getElementById('emptyDesc');
+    const emptyBtn = document.getElementById('emptyCreateBtn');
+
+    if (hasLoadError) {
+        body.innerHTML = '';
+        wrap.style.display = 'none';
+        empty.style.display = 'flex';
+        emptyIcon.classList.add('error');
+        emptyHeading.textContent = 'Unable to load assignments';
+        emptyDesc.textContent = 'Check your connection and try loading your assignments again.';
+        emptyBtn.textContent = 'Try again';
+        emptyBtn.onclick = fetchAndRender;
+        return;
+    }
+
+    emptyIcon.classList.remove('error');
 
     let list = assignments.filter(a => {
         const matchFilter = currentFilter === 'all' || a.status === currentFilter;
@@ -228,15 +271,33 @@ function renderTable() {
 
     if (!list.length) {
         body.innerHTML = '';
+        wrap.style.display = 'none';
         empty.style.display = 'flex';
+        if (assignments.length > 0) {
+            emptyHeading.textContent = 'No matching assignments';
+            emptyDesc.textContent = 'No assignments matched your current filter or search query.';
+            emptyBtn.textContent = 'Clear filters';
+            emptyBtn.onclick = () => {
+                currentFilter = 'all';
+                currentSearch = '';
+                document.getElementById('searchInput').value = '';
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+                render();
+            };
+        } else {
+            emptyHeading.textContent = 'No assignments found';
+            emptyDesc.textContent = 'Create your first assignment to start tracking student submissions and grades.';
+            emptyBtn.textContent = 'Create assignment';
+            emptyBtn.onclick = openCreateModal;
+        }
         return;
     }
 
+    wrap.style.display = '';
     empty.style.display = 'none';
-    const pc = pendingCount, gc = gradedCount;
 
     body.innerHTML = list.map((a, i) => {
-        const pending = pc(a);
+        const pending = pendingCount(a);
         const total   = a.submissions.filter(s => s.submittedAt).length;
         const allDone = pending === 0 && total > 0;
 
@@ -246,7 +307,7 @@ function renderTable() {
         else if (total > 0)           { subClass = 'all-graded';  subText = `${total} submitted`; }
 
         return `
-        <div class="assignment-row" style="animation-delay:${i * 40}ms" data-id="${a.id}">
+        <div class="assignment-row" style="animation-delay:${i * 35}ms" data-id="${a.id}">
             <div>
                 <div class="row-title">${escapeHtml(a.title)}</div>
                 <div class="row-course">${escapeHtml(a.course)}</div>
@@ -279,7 +340,6 @@ document.addEventListener('click', e => {
     const closeId = e.target.dataset.close;
     if (closeId) closeModal(closeId);
 
-    // Click outside modal content closes it
     if (e.target.classList.contains('modal')) {
         e.target.classList.remove('open');
     }
@@ -289,10 +349,17 @@ document.addEventListener('click', e => {
 
 let editingId = null;
 
+function clearCreateErrors() {
+    ['f-title', 'f-course', 'f-dueDate'].forEach(id => {
+        document.getElementById(id)?.classList.remove('input-error');
+    });
+}
+
 function openCreateModal() {
     editingId = null;
-    document.getElementById('createModalTitle').textContent = 'Create Assignment';
-    document.getElementById('createSubmitBtn').textContent = 'Create Assignment';
+    clearCreateErrors();
+    document.getElementById('createModalTitle').textContent = 'Create assignment';
+    document.getElementById('createSubmitBtn').textContent = 'Create assignment';
     document.getElementById('createForm').reset();
     populateCourseSelect();
     openModal('createModal');
@@ -302,9 +369,10 @@ function openEditModal(id) {
     const a = assignments.find(x => x.id === id);
     if (!a) return;
     editingId = id;
+    clearCreateErrors();
 
-    document.getElementById('createModalTitle').textContent = 'Edit Assignment';
-    document.getElementById('createSubmitBtn').textContent  = 'Save Changes';
+    document.getElementById('createModalTitle').textContent = 'Edit assignment';
+    document.getElementById('createSubmitBtn').textContent  = 'Save changes';
 
     populateCourseSelect();
     document.getElementById('f-title').value        = a.title;
@@ -320,14 +388,31 @@ function openEditModal(id) {
 
 document.getElementById('createForm').addEventListener('submit', async e => {
     e.preventDefault();
+    const titleEl = document.getElementById('f-title');
+    const courseEl = document.getElementById('f-course');
+    const dueDateEl = document.getElementById('f-dueDate');
+
+    const title = titleEl.value.trim();
+    const course = courseEl.value;
+    const dueDate = dueDateEl.value;
+
+    titleEl.classList.toggle('input-error', !title);
+    courseEl.classList.toggle('input-error', !course);
+    dueDateEl.classList.toggle('input-error', !dueDate);
+
+    if (!title || !course || !dueDate) {
+        showToast('Please fill in Title, Course, and Due Date.', 'warning');
+        return;
+    }
+
     const fd = new FormData(e.target);
 
     const assignmentData = {
-        title:        fd.get('title'),
-        course:       fd.get('course'),
+        title,
+        course,
         instructions: fd.get('instructions'),
-        dueDate:      fd.get('dueDate'),
-        maxScore:     parseInt(fd.get('maxScore')) || 100,
+        dueDate,
+        maxScore:     parseInt(fd.get('maxScore'), 10) || 100,
         assignTo:     fd.get('assignTo'),
         status:       fd.get('status'),
     };
@@ -335,28 +420,28 @@ document.getElementById('createForm').addEventListener('submit', async e => {
     const submitBtn = document.getElementById('createSubmitBtn');
     const originalLabel = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Saving…';
+    submitBtn.textContent = 'Saving...';
 
     try {
         if (editingId) {
             await TalentFlowData.saveAssignment(currentInstructorId, assignmentData, editingId);
             const a = assignments.find(x => x.id === editingId);
             if (a) Object.assign(a, assignmentData);
-            showToast('✏️ Assignment updated');
+            showToast('Assignment updated.', 'success');
         } else {
             const newId = await TalentFlowData.saveAssignment(currentInstructorId, {
                 ...assignmentData,
                 submissions: [],
             });
             assignments.push({ id: newId, ...assignmentData, submissions: [] });
-            showToast('✅ Assignment created');
+            showToast('Assignment created.', 'success');
         }
         render();
         closeModal('createModal');
         e.target.reset();
     } catch (err) {
         console.error('Saving assignment failed:', err);
-        showToast('⚠️ Could not save — please try again');
+        showToast('Could not save. Please try again.', 'error');
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalLabel;
@@ -374,10 +459,10 @@ async function deleteAssignment(id) {
         await TalentFlowData.deleteAssignmentDoc(id);
         assignments = assignments.filter(x => x.id !== id);
         render();
-        showToast('🗑️ Assignment deleted');
+        showToast('Assignment deleted.', 'info');
     } catch (err) {
         console.error('Deleting assignment failed:', err);
-        showToast('⚠️ Could not delete — please try again');
+        showToast('Could not delete. Please try again.', 'error');
     }
 }
 
@@ -398,7 +483,6 @@ function openGradeModal(id) {
 
     const list = document.getElementById('submissionsList');
 
-    // Show all enrolled students; not-submitted ones shown separately
     const submittedStudents = a.submissions.filter(s => s.submittedAt);
     const notSubmitted = enrolledStudents.filter(
         st => !a.submissions.some(s => s.studentId === st.id && s.submittedAt)
@@ -407,7 +491,7 @@ function openGradeModal(id) {
     let html = '';
 
     if (submittedStudents.length) {
-        html += `<p style="font-size:12px;font-weight:600;color:var(--slate-4);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;padding:0 4px">Submitted</p>`;
+        html += `<p class="sub-group-label">Submitted</p>`;
         html += submittedStudents.map(sub => {
             const student = getStudent(sub.studentId);
             const isGraded = sub.score !== null;
@@ -435,9 +519,9 @@ function openGradeModal(id) {
     }
 
     if (notSubmitted.length) {
-        html += `<p style="font-size:12px;font-weight:600;color:var(--slate-4);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px;padding:0 4px">Not submitted</p>`;
+        html += `<p class="sub-group-label">Not submitted</p>`;
         html += notSubmitted.map(st => `
-            <div class="sub-row" style="opacity:.55">
+            <div class="sub-row not-submitted">
                 <div class="sub-student">
                     <img class="sub-avatar" src="${studentAvatarSrc(st)}" alt="${escapeHtml(st.name)}">
                     <div>
@@ -452,13 +536,17 @@ function openGradeModal(id) {
             </div>`).join('');
     }
 
-    if (!html) html = '<p style="text-align:center;color:var(--slate-4);padding:32px">No students are enrolled in this course yet.</p>';
+    if (!html) {
+        html = `<div class="empty-state" style="border:none;padding:32px 16px;">
+            <h2>No enrolled students</h2>
+            <p style="margin-bottom:0;">No students are enrolled in this course yet.</p>
+        </div>`;
+    }
 
     list.innerHTML = html;
     openModal('gradeModal');
 }
 
-// Allow instructor to manually record a submission for absent uploads
 async function addManualSubmission(aId, sId) {
     const a = assignments.find(x => x.id === aId);
     if (!a) return;
@@ -471,10 +559,10 @@ async function addManualSubmission(aId, sId) {
             await TalentFlowData.updateSubmissions(aId, a.submissions);
         } catch (err) {
             console.error('Saving manual submission failed:', err);
-            showToast('⚠️ Could not save — try again');
+            showToast('Could not save. Try again.', 'error');
         }
     }
-    openGradeModal(aId); // refresh the list
+    openGradeModal(aId);
     openSingleGrade(aId, sId);
 }
 
@@ -491,12 +579,12 @@ function openSingleGrade(aId, sId) {
     document.getElementById('sg-maxDisplay').textContent = a.maxScore || 100;
 
     const scoreInput = document.getElementById('sg-score');
+    scoreInput.classList.remove('input-error');
     scoreInput.max   = a.maxScore || 100;
     scoreInput.value = sub?.score !== null && sub?.score !== undefined ? sub.score : '';
 
     document.getElementById('sg-feedback').value = sub?.feedback || '';
 
-    // Header
     document.getElementById('sgHeader').innerHTML = `
         <img class="sgh-avatar" src="${studentAvatarSrc(student)}" alt="${escapeHtml(student.name)}">
         <div>
@@ -504,8 +592,6 @@ function openSingleGrade(aId, sId) {
             <div class="sgh-course">${escapeHtml(a.title)} · ${escapeHtml(a.course)}</div>
         </div>`;
 
-    // What the student actually submitted, shown read-only above the
-    // grading form so the instructor reads it before scoring.
     const contentEl = document.getElementById('sgSubmissionContent');
     const linkEl    = document.getElementById('sgSubmissionLink');
     const linkLabel = document.getElementById('sgSubmissionLinkLabel');
@@ -514,7 +600,7 @@ function openSingleGrade(aId, sId) {
         contentEl.textContent = sub.submissionText;
         contentEl.classList.remove('sp-empty');
     } else if (sub) {
-        contentEl.textContent = 'No written submission on file — this entry was added manually by the instructor.';
+        contentEl.textContent = 'No written submission on file. This entry was added manually by the instructor.';
         contentEl.classList.add('sp-empty');
     } else {
         contentEl.textContent = 'This student has not submitted anything yet.';
@@ -531,7 +617,6 @@ function openSingleGrade(aId, sId) {
 
     updateScoreBar();
 
-    // Quick feedback chips
     const chips = document.getElementById('qfChips');
     chips.innerHTML = QUICK_FEEDBACK.map(t =>
         `<button type="button" class="qf-chip" data-text="${escapeHtml(t)}">${escapeHtml(t)}</button>`
@@ -546,8 +631,6 @@ function appendFeedback(text) {
     ta.focus();
 }
 
-// Delegated listener: handles every .qf-chip, including ones re-rendered
-// each time the grade modal opens for a different student.
 document.getElementById('qfChips').addEventListener('click', e => {
     const chip = e.target.closest('.qf-chip');
     if (!chip) return;
@@ -560,12 +643,12 @@ function updateScoreBar() {
     const fill       = document.getElementById('sg-barFill');
     const pct        = document.getElementById('sg-pctLabel');
 
-    const max  = parseInt(maxEl.textContent) || 100;
-    const val  = parseInt(scoreInput.value);
+    const max  = parseInt(maxEl.textContent, 10) || 100;
+    const val  = parseInt(scoreInput.value, 10);
 
     if (isNaN(val)) {
         fill.style.width = '0%';
-        fill.style.background = 'var(--slate-3)';
+        fill.style.background = 'var(--border-secondary)';
         pct.textContent = '—';
         return;
     }
@@ -574,18 +657,22 @@ function updateScoreBar() {
     fill.style.width = p + '%';
     pct.textContent  = p + '%';
     fill.style.background =
-        p >= 80 ? 'var(--green)' :
-        p >= 60 ? 'var(--blue)' :
-        p >= 40 ? 'var(--amber)' : 'var(--red)';
+        p >= 80 ? 'var(--surface-success)' :
+        p >= 60 ? 'var(--surface-info)' :
+        p >= 40 ? 'var(--surface-warning)' : 'var(--surface-error)';
 }
 
-document.getElementById('sg-score').addEventListener('input', updateScoreBar);
+document.getElementById('sg-score').addEventListener('input', () => {
+    document.getElementById('sg-score').classList.remove('input-error');
+    updateScoreBar();
+});
 
 document.getElementById('gradeForm').addEventListener('submit', async e => {
     e.preventDefault();
     const aId     = document.getElementById('sg-assignmentId').value;
     const sId     = document.getElementById('sg-studentId').value;
-    const scoreRaw = parseInt(document.getElementById('sg-score').value);
+    const scoreInput = document.getElementById('sg-score');
+    const scoreRaw = parseInt(scoreInput.value, 10);
     const feedback = document.getElementById('sg-feedback').value.trim();
 
     const a = assignments.find(x => x.id === aId);
@@ -593,9 +680,11 @@ document.getElementById('gradeForm').addEventListener('submit', async e => {
 
     const max = a.maxScore || 100;
     if (isNaN(scoreRaw) || scoreRaw < 0 || scoreRaw > max) {
-        showToast(`⚠️ Score must be between 0 and ${max}`);
+        scoreInput.classList.add('input-error');
+        showToast(`Score must be between 0 and ${max}.`, 'warning');
         return;
     }
+    scoreInput.classList.remove('input-error');
 
     let sub = a.submissions.find(s => s.studentId === sId);
     if (!sub) {
@@ -607,21 +696,25 @@ document.getElementById('gradeForm').addEventListener('submit', async e => {
     sub.feedback = feedback;
     sub.gradedAt = new Date().toISOString();
 
+    const submitBtn = e.target.querySelector('.submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+
     try {
         await TalentFlowData.updateSubmissions(aId, a.submissions);
         render();
         closeModal('singleGradeModal');
 
-        // Refresh grade modal if still open
         if (activeGradeAssignmentId === aId) {
             openGradeModal(aId);
         }
 
         const student = getStudent(sId);
-        showToast(`✅ Grade saved for ${student.name} — ${scoreRaw}/${max}`);
+        showToast(`Grade saved for ${student.name}: ${scoreRaw}/${max}`, 'success');
     } catch (err) {
         console.error('Saving grade failed:', err);
-        showToast('⚠️ Could not save this grade — please try again');
+        showToast('Could not save this grade. Please try again.', 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 });
 
@@ -657,8 +750,8 @@ document.getElementById('sortBtn').addEventListener('click', () => {
     }
     sortIdx = (sortIdx + 1) % SORT_FIELDS.length;
 
-    const labels = { title: 'Title', course: 'Course', dueDate: 'Due Date', status: 'Status' };
-    document.getElementById('sortBtn').childNodes[0].textContent = 'Sort: ' + labels[sortField] + ' ';
+    const labels = { title: 'Title', course: 'Course', dueDate: 'Due date', status: 'Status' };
+    document.getElementById('sortLabel').textContent = 'Sort: ' + labels[sortField];
     document.getElementById('sortIcon').style.transform = sortAsc ? 'rotate(0deg)' : 'rotate(180deg)';
     render();
 });
@@ -668,15 +761,17 @@ document.getElementById('sortBtn').addEventListener('click', () => {
 document.getElementById('openCreateModal').addEventListener('click', openCreateModal);
 document.getElementById('emptyCreateBtn').addEventListener('click', openCreateModal);
 
-/* ── MOBILE SIDEBAR — handled by mobile-nav.js ──────────── */
-
 /* ── TOAST ───────────────────────────────────────────────── */
 
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, type = 'info') {
     const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
+    const msgEl = document.getElementById('toastMsg');
+    if (!t || !msgEl) return;
+
+    t.className = `toast ${type} show`;
+    msgEl.textContent = msg;
+
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
 }
