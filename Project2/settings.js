@@ -1,9 +1,5 @@
 /* ============================================================
    TALENT FLOW  |  settings.js (Student Settings Workflow)
-   ------------------------------------------------------------
-   Manages Student Profile updates, Account settings, Password
-   changes, Notification preferences, and local/remote persistence
-   connected to auth.js and data-store.js.
    ============================================================ */
 
 function waitForTalentFlowAuth(timeoutMs = 8000) {
@@ -26,7 +22,6 @@ let auth = null;
 let currentUser = null;
 let pendingAvatarFile = null;
 
-/* ── Local Student Bridge ── */
 const STUDENT_BRIDGE_KEY = "tf_student_profile";
 
 function readStudentBridge() {
@@ -49,7 +44,6 @@ function writeStudentBridge(patch) {
     }
 }
 
-/* ── Hydrate Profile Data ── */
 function currentProfile() {
     const bridged = readStudentBridge() || {};
     const stored = auth?.getStoredProfile?.() || {};
@@ -86,7 +80,6 @@ function hydrateProfile() {
     const navAvatarImg = document.getElementById("navAvatarImg");
     if (navAvatarImg) navAvatarImg.src = avatarUrl;
 
-    // Set Form Inputs
     setVal("fieldName", profile.fullName);
     setVal("fieldEmail", profile.email);
     setVal("fieldBio", profile.bio);
@@ -132,6 +125,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupTabNavigation();
     setupAvatarUpload();
 
+    ["fieldName", "fieldEmail"].forEach(id => {
+        document.getElementById(id)?.addEventListener("input", function () {
+            this.classList.remove("input-error");
+        });
+    });
+
+    ["currentPwd", "newPwd", "confirmPwd"].forEach(id => {
+        document.getElementById(id)?.addEventListener("input", function () {
+            this.closest(".password-wrap")?.classList.remove("input-error");
+        });
+    });
+
     auth = await waitForTalentFlowAuth();
     if (!auth) {
         console.error("Auth module failed to load.");
@@ -139,7 +144,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     try {
-        currentUser = await auth.requireAuth(); // Redirects if not signed in
+        currentUser = await auth.requireAuth();
         if (currentUser) {
             await auth.loadProfile(currentUser.uid).catch(() => {});
         }
@@ -150,15 +155,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     hydrateProfile();
     hydrateSettings();
 
-    // Event Listeners for Save Buttons
     document.getElementById("saveProfileBtn")?.addEventListener("click", handleSaveProfile);
     document.getElementById("saveAccountBtn")?.addEventListener("click", handleSaveAccount);
     document.getElementById("saveNotificationsBtn")?.addEventListener("click", handleSaveNotifications);
     document.getElementById("twoFactorToggle")?.addEventListener("change", handleTwoFactorToggle);
     document.getElementById("signOutBtn")?.addEventListener("click", () => auth?.logOut?.());
     document.getElementById("deleteAccountBtn")?.addEventListener("click", handleDeleteAccount);
-    
-    // Password Strength Meter Listener
+
     document.getElementById("newPwd")?.addEventListener("input", handlePasswordStrength);
 });
 
@@ -166,9 +169,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 function setupTabNavigation() {
     document.querySelectorAll(".settings-nav-btn").forEach(btn => {
         btn.addEventListener("click", () => {
-            document.querySelectorAll(".settings-nav-btn").forEach(b => b.classList.remove("active"));
+            document.querySelectorAll(".settings-nav-btn").forEach(b => {
+                b.classList.remove("active");
+                b.setAttribute("aria-selected", "false");
+            });
             document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
             btn.classList.add("active");
+            btn.setAttribute("aria-selected", "true");
             document.getElementById("tab-" + btn.dataset.tab)?.classList.add("active");
         });
     });
@@ -197,12 +204,17 @@ function setupAvatarUpload() {
 
 /* ── SAVE PROFILE ACTION ── */
 async function handleSaveProfile() {
-    const name = document.getElementById("fieldName")?.value.trim();
-    const email = document.getElementById("fieldEmail")?.value.trim();
+    const nameEl = document.getElementById("fieldName");
+    const emailEl = document.getElementById("fieldEmail");
+    const name = nameEl?.value.trim();
+    const email = emailEl?.value.trim();
+
+    nameEl?.classList.toggle("input-error", !name);
+    emailEl?.classList.toggle("input-error", !email);
 
     if (!name || !email) {
         shakeSave();
-        showToast("saveToast", "Name and email are required.", "#EF4444");
+        showToast("saveToast", "Name and email are required.", "var(--text-error)");
         return;
     }
 
@@ -212,7 +224,7 @@ async function handleSaveProfile() {
 
     if (pendingAvatarFile && auth && currentUser) {
         saveBtn.disabled = true;
-        saveBtn.textContent = "Uploading photo…";
+        saveBtn.textContent = "Uploading photo...";
         try {
             avatar = await auth.uploadAvatar(currentUser.uid, pendingAvatarFile);
         } catch (err) {
@@ -240,7 +252,7 @@ async function handleSaveProfile() {
 
     writeStudentBridge(patch);
     hydrateProfile();
-    showToast("saveToast", "✓ Profile saved successfully!", "#22C55E");
+    showToast("saveToast", "Profile saved successfully.", "var(--text-success)");
 
     try {
         if (auth && currentUser) {
@@ -264,10 +276,10 @@ async function handleSaveAccount() {
             await auth.saveProfile(currentUser.uid, { username });
             await auth.saveSettings?.({ language, timezone });
         }
-        showToast("accountToast", "✓ Account settings saved!", "#22C55E");
+        showToast("accountToast", "Account settings saved.", "var(--text-success)");
     } catch (err) {
         console.error("Account settings save error:", err);
-        showToast("accountToast", "Could not save settings.", "#EF4444");
+        showToast("accountToast", "Could not save settings.", "var(--text-error)");
     }
 }
 
@@ -284,10 +296,10 @@ async function handleSaveNotifications() {
 
     try {
         await auth?.saveSettings?.(prefs);
-        showToast("notificationsToast", "✓ Preferences saved!", "#22C55E");
+        showToast("notificationsToast", "Preferences saved.", "var(--text-success)");
     } catch (err) {
         console.error("Save notifications error:", err);
-        showToast("notificationsToast", "Could not save preferences.", "#EF4444");
+        showToast("notificationsToast", "Could not save preferences.", "var(--text-error)");
     }
 }
 
@@ -309,44 +321,54 @@ function handlePasswordStrength(e) {
     if (/[^A-Za-z0-9]/.test(val)) score++;
 
     const map = [
-        { w: "0%", c: "transparent", t: "" },
-        { w: "25%", c: "#EF4444", t: "Weak" },
-        { w: "50%", c: "#F59E0B", t: "Fair" },
-        { w: "75%", c: "#2563EB", t: "Good" },
-        { w: "100%", c: "#22C55E", t: "Strong" },
+        { w: "0%",   c: "transparent",            tc: "var(--text-tertiary)", t: "" },
+        { w: "25%",  c: "var(--surface-error)",   tc: "var(--text-error)",    t: "Weak" },
+        { w: "50%",  c: "var(--surface-warning)", tc: "var(--text-warning)",  t: "Fair" },
+        { w: "75%",  c: "var(--surface-info)",    tc: "var(--text-info)",     t: "Good" },
+        { w: "100%", c: "var(--surface-success)", tc: "var(--text-success)",  t: "Strong" },
     ];
 
     fill.style.width = map[score].w;
     fill.style.background = map[score].c;
     lbl.textContent = map[score].t;
-    lbl.style.color = map[score].c;
+    lbl.style.color = map[score].tc;
 }
 
 window.handlePasswordChange = function () {
-    const curr = document.getElementById("currentPwd")?.value.trim();
-    const newP = document.getElementById("newPwd")?.value.trim();
-    const confirmP = document.getElementById("confirmPwd")?.value.trim();
+    const currEl = document.getElementById("currentPwd");
+    const newEl = document.getElementById("newPwd");
+    const confEl = document.getElementById("confirmPwd");
+
+    const curr = currEl?.value.trim();
+    const newP = newEl?.value.trim();
+    const confirmP = confEl?.value.trim();
+
+    currEl?.closest(".password-wrap")?.classList.toggle("input-error", !curr);
+    newEl?.closest(".password-wrap")?.classList.toggle("input-error", !newP);
+    confEl?.closest(".password-wrap")?.classList.toggle("input-error", !confirmP);
 
     if (!curr || !newP || !confirmP) {
-        showToast("pwdToast", "Please fill in all password fields.", "#EF4444");
+        showToast("pwdToast", "Please fill in all password fields.", "var(--text-error)");
         return;
     }
     if (newP !== confirmP) {
-        showToast("pwdToast", "New passwords do not match.", "#EF4444");
+        confEl?.closest(".password-wrap")?.classList.add("input-error");
+        showToast("pwdToast", "New passwords do not match.", "var(--text-error)");
         return;
     }
     if (newP.length < 8) {
-        showToast("pwdToast", "Password must be at least 8 characters.", "#EF4444");
+        newEl?.closest(".password-wrap")?.classList.add("input-error");
+        showToast("pwdToast", "Password must be at least 8 characters.", "var(--text-error)");
         return;
     }
 
-    document.getElementById("currentPwd").value = "";
-    document.getElementById("newPwd").value = "";
-    document.getElementById("confirmPwd").value = "";
+    currEl.value = "";
+    newEl.value = "";
+    confEl.value = "";
     document.getElementById("strengthFill").style.width = "0%";
     document.getElementById("strengthLabel").textContent = "";
 
-    showToast("pwdToast", "✓ Password updated successfully!", "#22C55E");
+    showToast("pwdToast", "Password updated successfully.", "var(--text-success)");
 };
 
 window.togglePwd = function (inputId, btn) {
@@ -354,7 +376,7 @@ window.togglePwd = function (inputId, btn) {
     if (!input) return;
     const isText = input.type === "text";
     input.type = isText ? "password" : "text";
-    btn.style.color = isText ? "#94A3B8" : "#2563EB";
+    btn.style.color = isText ? "var(--icon-subtle)" : "var(--icon-info)";
 };
 
 /* ── DELETE ACCOUNT ── */
