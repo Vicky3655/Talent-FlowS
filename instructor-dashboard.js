@@ -48,7 +48,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TODAY_IDX = (new Date().getDay() + 6) % 7;
 
 const CLASS_ENGAGEMENT = {
-    labels: ['On-Time Submissions', 'Grading Progress', 'Avg. Score', 'Published Courses', 'Published Assignments'],
+    labels: ['On time submissions', 'Grading progress', 'Average score', 'Published courses', 'Published assignments'],
     scores: [0, 0, 0, 0, 0],
     color: '#2563EB'
 };
@@ -57,8 +57,45 @@ let GRADING_SCHEDULE = [];
 let currentInstructorId = null;
 let activeSubmissionsTab = 'pending';
 
+/* ── LOADING SKELETONS & ERROR / EMPTY STATES ── */
+function renderSkeletonList(container, rows = 3) {
+    if (!container) return;
+    container.innerHTML = Array.from({ length: rows }).map(() => `
+        <div class="skeleton-row" aria-hidden="true">
+            <div class="skel-block" style="width:8px;height:8px;border-radius:9999px;"></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+                <div class="skel-block" style="width:60%;height:16px;"></div>
+                <div class="skel-block" style="width:38%;height:12px;"></div>
+            </div>
+            <div class="skel-block" style="width:72px;height:24px;border-radius:9999px;"></div>
+        </div>
+    `).join('');
+}
+
+function renderLoadingStates() {
+    renderSkeletonList(document.getElementById('givenAssignmentsList'), 3);
+    renderSkeletonList(document.getElementById('submissionsList'), 3);
+    renderSkeletonList(document.getElementById('deadlineList'), 2);
+}
+
+function renderErrorState(container, message) {
+    if (!container) return;
+    container.innerHTML = `
+        <div class="state-box">
+            <div class="state-icon error" aria-hidden="true">
+                <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/>
+                </svg>
+            </div>
+            <p class="state-title">Unable to load data</p>
+            <p class="state-desc">${escapeHtml(message)}</p>
+            <button class="btn btn-secondary" type="button" onclick="window.retryDashboardLoad()">Try again</button>
+        </div>
+    `;
+}
+
 /* ── NUMERICAL ANIMATION HELPER ── */
-function animateNumber(el, target, suffix = '', duration = 800) {
+function animateNumber(el, target, suffix = '', duration = 500) {
     if (!el) return;
     const start = performance.now();
     const step = (now) => {
@@ -70,7 +107,7 @@ function animateNumber(el, target, suffix = '', duration = 800) {
     requestAnimationFrame(step);
 }
 
-/* ── SPARKLINE DRAWER ── */
+/* ── SPARKLINE DRAWER (Flat crisp stroke, no gradient fade) ── */
 function drawSparkline(canvasId, points, color = '#2563EB') {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -81,32 +118,19 @@ function drawSparkline(canvasId, points, color = '#2563EB') {
 
     const min = Math.min(...points), max = Math.max(...points);
     const range = max - min || 1;
-    const pad = 3;
+    const pad = 4;
     const xs = points.map((_, i) => pad + (i / (points.length - 1)) * (W - pad * 2));
     const ys = points.map(v => H - pad - ((v - min) / range) * (H - pad * 2));
 
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, color + '44');
-    grad.addColorStop(1, color + '00');
-
     ctx.beginPath();
     ctx.moveTo(xs[0], ys[0]);
     for (let i = 1; i < xs.length; i++) {
         const cx = (xs[i - 1] + xs[i]) / 2;
         ctx.bezierCurveTo(cx, ys[i - 1], cx, ys[i], xs[i], ys[i]);
     }
-    ctx.lineTo(xs[xs.length - 1], H);
-    ctx.lineTo(xs[0], H);
-    ctx.closePath();
-    ctx.fillStyle = grad; ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(xs[0], ys[0]);
-    for (let i = 1; i < xs.length; i++) {
-        const cx = (xs[i - 1] + xs[i]) / 2;
-        ctx.bezierCurveTo(cx, ys[i - 1], cx, ys[i], xs[i], ys[i]);
-    }
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
 }
 
 /* ── DATA PROCESSING ── */
@@ -235,11 +259,16 @@ function populateCourseSelect() {
 }
 
 async function refreshAndRender() {
+    renderLoadingStates();
     try {
         await loadData();
     } catch (err) {
         console.error('Loading dashboard data failed:', err);
-        showToast('Could not load latest data — check connection.');
+        showToast('Could not load latest data. Check your connection.', 'error');
+        renderErrorState(document.getElementById('givenAssignmentsList'), 'Check your internet connection and retry.');
+        renderErrorState(document.getElementById('submissionsList'), 'Submissions could not be fetched.');
+        renderErrorState(document.getElementById('deadlineList'), 'Schedule unavailable.');
+        return;
     }
     updateUIElements();
     renderGivenAssignments();
@@ -250,14 +279,16 @@ async function refreshAndRender() {
     populateCourseSelect();
 }
 
+window.retryDashboardLoad = refreshAndRender;
+
 /* ── GREETINGS ── */
 function setGreeting() {
     const hours = new Date().getHours();
     const greetingEl = document.getElementById('greeting');
     if (greetingEl) {
-        if (hours < 12) greetingEl.textContent = 'Good morning,';
-        else if (hours < 17) greetingEl.textContent = 'Good afternoon,';
-        else greetingEl.textContent = 'Good evening,';
+        if (hours < 12) greetingEl.textContent = 'Good morning';
+        else if (hours < 17) greetingEl.textContent = 'Good afternoon';
+        else greetingEl.textContent = 'Good evening';
     }
 
     const wbNameEl = document.getElementById('wbName');
@@ -265,9 +296,9 @@ function setGreeting() {
         try {
             const raw = localStorage.getItem('tf_instructor_profile');
             const profile = raw ? JSON.parse(raw) : null;
-            wbNameEl.textContent = profile?.fullName ? `${profile.fullName} 👋` : 'Instructor 👋';
+            wbNameEl.textContent = profile?.fullName ? profile.fullName : 'Instructor';
         } catch (err) {
-            wbNameEl.textContent = 'Instructor 👋';
+            wbNameEl.textContent = 'Instructor';
         }
     }
 }
@@ -297,20 +328,33 @@ function renderGivenAssignments() {
     if (!list) return;
 
     if (GIVEN_ASSIGNMENTS.length === 0) {
-        list.innerHTML = `<p style="font-size:13px;color:var(--slate-4);text-align:center;padding:16px 0;">No assignments created yet.</p>`;
+        list.innerHTML = `
+            <div class="state-box">
+                <div class="state-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 4.5v15m7.5-7.5h-15"/>
+                    </svg>
+                </div>
+                <p class="state-title">No assignments created yet</p>
+                <p class="state-desc">Create your first assignment so enrolled students can submit their work.</p>
+                <button class="btn btn-primary" type="button" onclick="document.getElementById('createAssignmentBtn')?.click()">Create assignment</button>
+            </div>
+        `;
         return;
     }
 
-    list.innerHTML = GIVEN_ASSIGNMENTS.map((a, i) => `
-        <div class="assign-item" style="animation-delay:${i * 50}ms">
-            <div class="ai-status-dot ${a.status === 'draft' ? 'pending' : 'submitted'}"></div>
+    list.innerHTML = GIVEN_ASSIGNMENTS.map((a) => `
+        <div class="assign-item">
+            <div class="ai-status-dot ${a.status === 'draft' ? 'pending' : 'submitted'}" aria-hidden="true"></div>
             <div class="ai-body">
                 <p class="ai-title">${escapeHtml(a.title)}</p>
                 <p class="ai-course">${escapeHtml(a.course)}</p>
             </div>
-            <span class="badge-pill ${a.status === 'draft' ? 'blue' : 'green'}" style="margin-left: auto;">
-                ${a.status === 'draft' ? 'Draft' : `${a.subCount} submitted`}
-            </span>
+            <div class="ai-meta">
+                <span class="badge-pill ${a.status === 'draft' ? 'amber' : 'green'}">
+                    ${a.status === 'draft' ? 'Draft' : `${a.subCount} submitted`}
+                </span>
+            </div>
         </div>
     `).join('');
 }
@@ -322,27 +366,37 @@ function renderSubmissions(tab) {
 
     const items = SUBMISSIONS[tab];
     if (!items || items.length === 0) {
-        list.innerHTML = `<p style="font-size:13px;color:var(--slate-4);text-align:center;padding:20px 0;">No submissions found.</p>`;
+        list.innerHTML = `
+            <div class="state-box">
+                <div class="state-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                    </svg>
+                </div>
+                <p class="state-title">${tab === 'pending' ? 'No pending submissions' : 'No graded submissions yet'}</p>
+                <p class="state-desc">${tab === 'pending' ? 'All student submissions have been reviewed.' : 'Graded submissions will appear here after you score them.'}</p>
+            </div>
+        `;
         return;
     }
 
-    list.innerHTML = items.map((s, i) => {
+    list.innerHTML = items.map((s) => {
         const actionButton = tab === 'pending'
             ? `<button class="ai-action-btn" onclick="openGradeModal('${s.id}')">Grade</button>`
-            : '';
+            : `<span class="badge-pill green">Graded</span>`;
         const gradeBadge = (s.grade !== undefined && s.grade !== null) ? `<span class="ai-grade">${s.grade}%</span>` : '';
         const subtitle = tab === 'pending'
             ? `${escapeHtml(s.studentName)} · Submitted ${s.dueLabel}`
-            : `${escapeHtml(s.studentName)} · Graded`;
+            : `${escapeHtml(s.studentName)} · Reviewed`;
 
         return `
-            <div class="assign-item" style="animation-delay:${i * 40}ms">
-                <div class="ai-status-dot ${tab === 'pending' ? 'pending' : 'graded'}"></div>
+            <div class="assign-item">
+                <div class="ai-status-dot ${tab === 'pending' ? 'pending' : 'graded'}" aria-hidden="true"></div>
                 <div class="ai-body">
                     <p class="ai-title">${escapeHtml(s.title)}</p>
                     <p class="ai-course">${subtitle}</p>
                 </div>
-                <div style="margin-left:auto; display:flex; align-items:center; gap:10px;">
+                <div class="ai-meta">
                     ${gradeBadge}
                     ${actionButton}
                 </div>
@@ -366,7 +420,7 @@ function initTabs() {
 function renderGradingChart() {
     const barsEl = document.getElementById('weeklyBars');
     if (!barsEl) return;
-    const maxH = 90;
+    const maxH = 80;
     const maxVal = Math.max(...GRADING_ACTIVITY) || 1;
 
     barsEl.innerHTML = GRADING_ACTIVITY.map((v, i) => `
@@ -382,7 +436,7 @@ function renderGradingChart() {
         barsEl.querySelectorAll('.wc-bar').forEach(bar => {
             bar.style.height = bar.dataset.height + 'px';
         });
-    }, 250);
+    }, 150);
 
     const total = GRADING_ACTIVITY.reduce((a, b) => a + b, 0);
     const avg = (total / (GRADING_ACTIVITY.filter(v => v > 0).length || 1)).toFixed(1);
@@ -420,8 +474,9 @@ function renderRadar() {
             i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
         }
         ctx.closePath();
-        ctx.strokeStyle = frac === 1 ? '#E2E8F0' : '#F1F5F9';
-        ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = frac === 1 ? '#CBD5E1' : '#E2E8F0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
     });
 
     ctx.beginPath();
@@ -430,12 +485,15 @@ function renderRadar() {
         i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.fillStyle = color + '22'; ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = color + '22';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
     const legend = document.getElementById('radarLegend');
     if (legend) {
-        const colors = ['#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0891B2'];
+        const colors = ['#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#1D4ED8'];
         legend.innerHTML = labels.map((lbl, i) => `
             <div class="rl-item">
                 <div class="rl-dot" style="background:${colors[i % colors.length]}"></div>
@@ -454,7 +512,12 @@ function renderSchedule() {
     if (badge) badge.textContent = GRADING_SCHEDULE.length;
 
     if (!GRADING_SCHEDULE.length) {
-        list.innerHTML = `<p style="text-align:center;color:var(--slate-4);padding:16px;font-size:13px">No deadlines right now.</p>`;
+        list.innerHTML = `
+            <div class="state-box">
+                <p class="state-title">No upcoming deadlines</p>
+                <p class="state-desc">Assignments requiring review will appear here.</p>
+            </div>
+        `;
         return;
     }
 
@@ -464,7 +527,7 @@ function renderSchedule() {
     list.innerHTML = GRADING_SCHEDULE.map((s) => {
         const daysLeft = Math.ceil((s.date - now) / 86400000);
         const urgency = daysLeft <= 2 ? 'urgent' : 'normal';
-        const label = daysLeft === 1 ? 'Tomorrow' : daysLeft <= 0 ? 'Overdue' : `${daysLeft}d deadline`;
+        const label = daysLeft === 1 ? 'Tomorrow' : daysLeft <= 0 ? 'Overdue' : `${daysLeft}d left`;
 
         return `
             <div class="dl-item">
@@ -493,10 +556,11 @@ function openGradeModal(id) {
 
     const filePreview = document.getElementById('studentFilePreview');
     filePreview.innerHTML = submission.studentNote
-        ? `<span style="font-size:13px;color:var(--slate-7)">${escapeHtml(submission.studentNote)}</span>`
-        : `<span style="font-size:13px;color:var(--slate-4);font-style:italic">No written note attached.</span>`;
+        ? `<span>${escapeHtml(submission.studentNote)}</span>`
+        : `<span class="file-preview-empty">No written note attached.</span>`;
 
     const scoreInput = document.getElementById('gradeValue');
+    scoreInput.classList.remove('input-error');
     scoreInput.max = submission.maxScore;
     scoreInput.placeholder = `Grade (out of ${submission.maxScore})`;
     scoreInput.value = '';
@@ -527,12 +591,14 @@ function initModals() {
         if (!submission) return;
 
         const scoreInput = document.getElementById('gradeValue');
-        const score = parseInt(scoreInput.value);
+        const score = parseInt(scoreInput.value, 10);
 
         if (isNaN(score) || score < 0 || score > submission.maxScore) {
+            scoreInput.classList.add('input-error');
             showToast(`Please enter a grade between 0 and ${submission.maxScore}.`, 'warning');
             return;
         }
+        scoreInput.classList.remove('input-error');
 
         const assignment = ASSIGNMENTS.find(a => a.id === submission.assignmentId);
         if (!assignment) return;
@@ -553,19 +619,21 @@ function initModals() {
             renderGradingChart();
             renderRadar();
             renderSchedule();
-            showToast(`Graded successfully! Score: ${score}/${submission.maxScore}`, 'success');
+            showToast(`Graded successfully. Score: ${score}/${submission.maxScore}`, 'success');
             gradeModal.classList.remove('open');
             targetGradingId = null;
         } catch (err) {
             console.error('Saving grade failed:', err);
-            showToast('Could not save grade — please try again.', 'error');
+            showToast('Could not save grade. Please try again.', 'error');
         } finally {
             confirmGrade.disabled = false;
         }
     });
 
-    // Create Assignment
     createBtn?.addEventListener('click', () => {
+        ['newTitle', 'newCourse', 'newDueDate'].forEach(id => {
+            document.getElementById(id)?.classList.remove('input-error');
+        });
         document.getElementById('newTitle').value = '';
         document.getElementById('newInstructions').value = '';
         document.getElementById('newDueDate').value = '';
@@ -576,12 +644,20 @@ function initModals() {
     closeCreate?.addEventListener('click', () => addAssignmentModal.classList.remove('open'));
 
     confirmCreate?.addEventListener('click', async () => {
-        const title = document.getElementById('newTitle').value.trim();
-        const course = document.getElementById('newCourse').value;
+        const titleEl = document.getElementById('newTitle');
+        const courseEl = document.getElementById('newCourse');
+        const dueDateEl = document.getElementById('newDueDate');
+
+        const title = titleEl.value.trim();
+        const course = courseEl.value;
         const instructions = document.getElementById('newInstructions').value.trim();
-        const dueDate = document.getElementById('newDueDate').value;
-        const maxScore = parseInt(document.getElementById('newMaxScore').value) || 100;
+        const dueDate = dueDateEl.value;
+        const maxScore = parseInt(document.getElementById('newMaxScore').value, 10) || 100;
         const status = document.getElementById('newStatus').value;
+
+        titleEl.classList.toggle('input-error', !title);
+        courseEl.classList.toggle('input-error', !course);
+        dueDateEl.classList.toggle('input-error', !dueDate);
 
         if (!title || !course || !dueDate) {
             showToast('Please fill in Title, Course, and Due Date.', 'warning');
@@ -589,7 +665,7 @@ function initModals() {
         }
 
         confirmCreate.disabled = true;
-        confirmCreate.textContent = 'Publishing…';
+        confirmCreate.textContent = 'Publishing...';
 
         try {
             const newId = await window.TalentFlowData.saveAssignment(currentInstructorId, {
@@ -620,13 +696,13 @@ function initModals() {
             renderGivenAssignments();
             renderSchedule();
             addAssignmentModal.classList.remove('open');
-            showToast(`Assignment "${title}" created!`, 'success');
+            showToast(`Assignment "${title}" created.`, 'success');
         } catch (err) {
             console.error('Creating assignment failed:', err);
             showToast('Could not create assignment. Try again.', 'error');
         } finally {
             confirmCreate.disabled = false;
-            confirmCreate.textContent = 'Publish Assignment';
+            confirmCreate.textContent = 'Publish assignment';
         }
     });
 }
@@ -664,8 +740,8 @@ function showToast(msg, type = 'info') {
     if (!container) return;
 
     const t = document.createElement('div');
-    t.className = 'toast';
-    t.innerHTML = `<span>${msg}</span>`;
+    t.className = `toast ${type}`;
+    t.innerHTML = `<span class="toast-dot" aria-hidden="true"></span><span>${escapeHtml(msg)}</span>`;
     container.appendChild(t);
 
     setTimeout(() => {
@@ -683,7 +759,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const auth = await waitForTalentFlowAuth();
     if (!auth) {
-        showToast('Could not load auth provider', 'error');
+        showToast('Could not load auth provider.', 'error');
         return;
     }
 
