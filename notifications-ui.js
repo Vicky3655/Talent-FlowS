@@ -10,21 +10,37 @@
    already has (courses.html, instructor-dashboard.html both
    ship a real #notif-btn/#notif-panel) and builds a working one
    from scratch on pages that only ever had a decorative bell
-   icon (instructor-assignments.html, students.html,
-   performance.html) — so no HTML edits are required beyond
-   adding this <script> tag. Pages with no bell at all
-   (settings.html) still get working sidebar dots.
+   icon — so no HTML edits are required beyond adding this
+   <script> tag. Pages with no bell at all (settings.html) still
+   get working sidebar dots.
 
-   Visiting a section clears that section's dot: landing on
-   courses.html marks "course" notifications read, landing on
-   instructor-assignments.html marks "assignment" notifications
-   read, landing on students.html marks "student" notifications
-   read. The bell itself is a separate, full activity log — its
-   badge counts every unread notification regardless of category,
-   and "Mark all read" clears all of it at once.
+   LIVE UPDATES — how an alert reaches an open page with no reload:
+     1. WebSocket (Supabase Realtime): the moment the database trigger
+        writes a row (e.g. a student enrolls), the server pushes it here.
+     2. Polling safety net: if the socket isn't connected (flaky network,
+        Realtime not enabled, laptop woke from sleep) it re-checks every
+        few seconds instead; while the socket IS healthy it only does a
+        slow "make sure we missed nothing" check.
+     3. Catch-up on focus: returning to the tab (or regaining network)
+        refreshes immediately.
+   Every path funnels into one debounced refresh(), and refresh() alone
+   decides what's NEW — so a notification is announced exactly once no
+   matter how many of the three paths delivered it.
+
+   Visiting a section clears that section's dot: courses.html marks
+   "course" notifications read, instructor-assignments.html marks
+   "assignment" read, students.html marks "student" read. The bell is a
+   separate full activity log — its badge counts every unread
+   notification, and "Mark all read" clears all of it.
    ============================================================ */
 (function () {
     'use strict';
+
+    // Override before this script loads with window.TalentFlowLiveConfig = { pollMs: … }
+    const CFG = Object.assign(
+        { pollMs: 20000, staleMs: 60000, toastMs: 7000, debounceMs: 250 },
+        window.TalentFlowLiveConfig || {}
+    );
 
     function waitFor(getter, timeoutMs = 8000) {
         if (getter()) return Promise.resolve(getter());
@@ -91,7 +107,8 @@
     box-shadow: 0 0 0 1px rgba(15,23,42,.08);
     display: none; pointer-events: none;
 }
-.sidebar-link.tf-has-dot .tf-notif-dot { display: block; }
+.sidebar-link.tf-has-dot .tf-notif-dot { display: block; animation: tfDotPop .35s ease; }
+@keyframes tfDotPop { 0% { transform: scale(.2); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
 @media (max-width: 768px) { .tf-notif-dot { top: 6px; right: 10px; } }
 
 .tf-notif-badge {
@@ -143,6 +160,39 @@
 .tf-notif-empty { padding: 32px 18px; text-align: center; color: #94A3B8; font-size: 13px; }
 .tf-notif-backdrop { display: none; position: fixed; inset: 0; z-index: 1100; }
 .tf-notif-backdrop.open { display: block; }
+
+/* live toast — the "you just got one" alert */
+#tf-live-toasts {
+    position: fixed; right: 16px; bottom: 16px; z-index: 2500;
+    display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.tf-live-toast {
+    pointer-events: auto; display: flex; gap: 12px; align-items: flex-start;
+    width: 330px; max-width: calc(100vw - 32px); text-align: left;
+    background: #0F172A; color: #fff; border: none; border-radius: 14px;
+    padding: 12px 14px; cursor: pointer; font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
+    box-shadow: 0 12px 32px rgba(0,0,0,.28); animation: tfToastIn .28s ease;
+}
+.tf-live-toast.leaving { animation: tfToastOut .22s ease forwards; }
+.tf-live-toast-icon {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background: #1E293B; color: #93C5FD;
+}
+.tf-live-toast-icon img { width: 100%; height: 100%; object-fit: cover; }
+.tf-live-toast-icon svg { width: 16px; height: 16px; }
+.tf-live-toast-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tf-live-toast-body strong { font-size: 12px; font-weight: 700; color: #93C5FD; text-transform: uppercase; letter-spacing: .04em; }
+.tf-live-toast-body span { font-size: 13px; line-height: 1.4; color: #F1F5F9; }
+@keyframes tfToastIn  { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes tfToastOut { to { opacity: 0; transform: translateX(24px); } }
+@media (max-width: 768px) {
+    #tf-live-toasts { right: 12px; left: 12px; bottom: 76px; }
+    .tf-live-toast { width: 100%; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tf-live-toast, .sidebar-link.tf-has-dot .tf-notif-dot { animation: none; }
+}
         `;
         document.head.appendChild(style);
     }
@@ -231,6 +281,34 @@
         `).join('');
     }
 
+    function showLiveToast(n, onClick) {
+        let host = document.getElementById('tf-live-toasts');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'tf-live-toasts';
+            host.setAttribute('role', 'status');
+            host.setAttribute('aria-live', 'polite');
+            document.body.appendChild(host);
+        }
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'tf-live-toast';
+        el.innerHTML = `
+            <span class="tf-live-toast-icon">${itemIconHtml(n)}</span>
+            <span class="tf-live-toast-body">
+                <strong>New student activity</strong>
+                <span>${escapeHtml(n.message)}</span>
+            </span>`;
+        const dismiss = () => {
+            if (!el.isConnected) return;
+            el.classList.add('leaving');
+            setTimeout(() => el.remove(), 220);
+        };
+        el.addEventListener('click', () => { dismiss(); if (onClick) onClick(); });
+        host.appendChild(el);
+        setTimeout(dismiss, CFG.toastMs);
+    }
+
     async function boot() {
         injectStyles();
 
@@ -244,12 +322,37 @@
 
         const bell = ensureBellDom();
         const panel = bell ? ensurePanelDom() : null;
+        const baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, '');
 
-        async function refresh() {
+        const knownIds = new Set();   // every notification id we've already seen
+        let initialized = false;      // false until the first load has seeded knownIds
+        let realtimeOk = false;       // is the WebSocket currently connected?
+        let lastRefreshAt = 0;
+        let refreshing = false, again = false, debounceTimer = null;
+
+        function openPanel() {
+            if (!bell || !panel) return;
+            panel.panel.classList.add('open');
+            panel.backdrop.classList.add('open');
+        }
+
+        // Anything in `recent` that's unread and that we've never seen is NEW.
+        // The first load only seeds the set — nobody wants a toast for the
+        // backlog the moment the page opens.
+        function announceArrivals(recent) {
+            const fresh = recent.filter((n) => !n.read && !knownIds.has(n.id));
+            recent.forEach((n) => knownIds.add(n.id));
+            if (!initialized) { initialized = true; return; }
+            fresh.slice(0, 2).forEach((n) => showLiveToast(n, openPanel));
+        }
+
+        async function doRefresh() {
             const [summary, recent] = await Promise.all([
                 store.getUnreadSummary(user.uid),
-                panel ? store.getRecent(user.uid, 30) : Promise.resolve([]),
+                store.getRecent(user.uid, 30),
             ]);
+            lastRefreshAt = Date.now();
+
             applySidebarDots(summary);
             if (bell) {
                 const show = summary.total > 0;
@@ -259,6 +362,30 @@
                 bell.badge.style.display = show ? 'flex' : 'none';
             }
             if (panel) renderList(panel.list, recent);
+
+            // Background tabs can't show a badge, but they can show a title.
+            document.title = (summary.total > 0 ? `(${summary.total > 9 ? '9+' : summary.total}) ` : '') + baseTitle;
+
+            announceArrivals(recent);
+        }
+
+        // One refresh at a time; a request that arrives mid-flight queues
+        // exactly one follow-up instead of piling up.
+        async function refresh() {
+            if (refreshing) { again = true; return; }
+            refreshing = true;
+            try { await doRefresh(); }
+            catch (err) { console.error('Notification refresh failed:', err); }
+            finally {
+                refreshing = false;
+                if (again) { again = false; refresh(); }
+            }
+        }
+
+        // Realtime can fire a burst (ten students enroll at once) — coalesce.
+        function scheduleRefresh() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(refresh, CFG.debounceMs);
         }
 
         // Clear this page's own dot BEFORE the first paint, so there's
@@ -284,7 +411,25 @@
             });
         }
 
-        store.subscribeToInstructor(user.uid, () => { refresh(); });
+        // ── Live: WebSocket first, polling as the safety net ──────────
+        store.subscribeToInstructor(
+            user.uid,
+            () => scheduleRefresh(),
+            (status) => {
+                realtimeOk = status === 'SUBSCRIBED';
+                scheduleRefresh(); // (re)connected or dropped — either way, catch up
+            }
+        );
+
+        setInterval(() => {
+            if (document.hidden) return;
+            const stale = Date.now() - lastRefreshAt > CFG.staleMs;
+            if (!realtimeOk || stale) scheduleRefresh();
+        }, CFG.pollMs);
+
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefresh(); });
+        window.addEventListener('focus', scheduleRefresh);
+        window.addEventListener('online', scheduleRefresh);
     }
 
     if (document.readyState === 'loading') {
