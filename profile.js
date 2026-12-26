@@ -2,38 +2,6 @@
    TALENT FLOW  |  profile.js
    ------------------------------------------------------------
    Shared by instructor-profile.html and student-profile.html.
-   Which fields it reads/writes is driven entirely by the
-   data-profile-page="instructor|student" attribute on <body>,
-   so one file can serve both pages' different field sets.
-
-   Avatars are uploaded to Supabase Storage on save, and only the
-   resulting download URL is written to the profile row — that
-   URL works for anyone who loads it, on any device, which is
-   what lets it show up somewhere like a course card in a
-   student's browser (see data-store.js's getPublishedCourses()).
-
-   Both pages also mirror their data into a small localStorage
-   bridge (tf_instructor_profile / tf_student_profile) — on every
-   save AND on every page load — so other same-device pages
-   (settings, the topbar, the mobile sidebar) update instantly
-   without waiting on a round trip. Supabase stays the
-   cross-device source of truth; the bridge is just a fast local
-   cache of it.
-
-   ------------------------------------------------------------
-   Why #profileView and #profileFormSection both start `hidden`
-   in the HTML, and why that used to produce a blank page:
-   auth.js is a `type="module"` script that has to fetch
-   supabase-js from esm.sh before it can set
-   window.TalentFlowAuth. If this script ever checked for that
-   object exactly once and bailed out when it wasn't there yet
-   (slow network, cold Supabase project, blocked CDN request),
-   both sections stayed hidden forever — a permanently blank
-   page, with no error and nothing to retry. `boot()` below
-   fixes that: it actively waits for auth to show up, shows a
-   real loading state while it does, and shows a real,
-   retryable error message if it never does — the page is never
-   silently blank.
    ============================================================ */
 
 const CONFIG = {
@@ -106,7 +74,6 @@ function renderLinks(container, links, linkClass) {
   });
 }
 
-// ── Cross-page profile bridge ──────────────────────────────
 function readProfileBridge(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -127,11 +94,6 @@ function writeProfileBridge(key, patch) {
   }
 }
 
-// ── Robust wait for window.TalentFlowAuth ──────────────────
-// auth.js is an ES module fetching an external dependency; there is
-// no guarantee it has finished by the moment this classic script's
-// DOMContentLoaded callback fires on every browser/network condition.
-// Rather than checking once and giving up, poll briefly for it.
 function waitForTalentFlowAuth(timeoutMs = 8000) {
   if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
   return new Promise((resolve) => {
@@ -149,7 +111,7 @@ function waitForTalentFlowAuth(timeoutMs = 8000) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const pageType = document.body.dataset.profilePage; // 'instructor' | 'student'
+  const pageType = document.body.dataset.profilePage;
   const cfg = CONFIG[pageType];
   if (!cfg) return;
 
@@ -160,7 +122,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewSection = document.getElementById('profileView');
   const formSection = document.getElementById('profileFormSection');
 
-  // stage: 'loading' | 'error' | 'ready'
   function setStage(stage, message) {
     if (loadingEl) loadingEl.hidden = stage !== 'loading';
     if (errorEl)   errorEl.hidden   = stage !== 'error';
@@ -176,19 +137,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const auth = await waitForTalentFlowAuth();
     if (!auth) {
-      setStage('error', "Couldn't reach Talent Flow's sign-in service. Check your connection and try again.");
+      setStage('error', 'Could not reach the sign in service. Check your connection and try again.');
       return;
     }
 
     let user;
     try {
-      user = await auth.requireAuth(); // may redirect to login.html
+      user = await auth.requireAuth();
     } catch (err) {
-      console.error('Could not verify sign-in:', err);
-      setStage('error', 'Could not verify your sign-in. Please try again.');
+      console.error('Could not verify sign in:', err);
+      setStage('error', 'Could not verify your account session. Please try again.');
       return;
     }
-    if (!user) return; // requireAuth is navigating away
+    if (!user) return;
 
     let profile = {};
     try {
@@ -285,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (pendingAvatarFile) {
         const fileToUpload = pendingAvatarFile;
         pendingAvatarFile = null;
-        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Uploading photo…'; }
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Uploading photo...'; }
         try {
           data.avatar = await auth.uploadAvatar(user.uid, fileToUpload);
         } catch (err) {
@@ -304,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (err) {
         console.error('Profile save failed:', err);
         if (submitBtn) submitBtn.textContent = originalLabel;
-        alert(auth.friendlyError ? auth.friendlyError(err) : "Couldn't save your profile — please try again.");
+        alert(auth.friendlyError ? auth.friendlyError(err) : 'Could not save your profile. Please try again.');
         return;
       }
 
@@ -319,10 +280,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (topbarAvatar && profile.avatar) topbarAvatar.src = profile.avatar;
 
       if (isFirstCompletion) {
-        // Send a freshly-onboarded person to their dashboard, not back
-        // to the course catalog — redirectToRoleProfile is the one
-        // place that knows the right dashboard URL per role, so it's
-        // reused here rather than duplicating that mapping.
         auth.redirectToRoleProfile(cfg.roleLabel, user, true);
       } else {
         showView(profile);
