@@ -6,7 +6,6 @@
     'use strict';
 
     function initMobileNav() {
-        /* Helper: find element by checking multiple common ID variants */
         function getById(/* ...ids */) {
             for (var i = 0; i < arguments.length; i++) {
                 var el = document.getElementById(arguments[i]);
@@ -22,11 +21,9 @@
 
         if (!hamburger || !sidebar) return;
 
-        /* Prevent duplicate event listeners if initialized more than once */
         if (hamburger.dataset.navInitialized === 'true') return;
         hamburger.dataset.navInitialized = 'true';
 
-        /* ── Open Drawer Action ── */
         function openNav() {
             hamburger.classList.add('open');
             hamburger.setAttribute('aria-expanded', 'true');
@@ -36,14 +33,12 @@
 
             if (overlay) {
                 overlay.style.display = 'block';
-                /* Force DOM reflow to ensure CSS transition executes */
                 void overlay.offsetHeight;
                 overlay.classList.add('nav-overlay-visible');
             }
         }
 
-        /* ── Close Drawer Action ── */
-        function closeNav() {
+        function closeNav(restoreFocus) {
             hamburger.classList.remove('open');
             hamburger.setAttribute('aria-expanded', 'false');
             hamburger.setAttribute('aria-label', 'Open navigation menu');
@@ -56,57 +51,54 @@
                     if (!sidebar.classList.contains('mobile-open')) {
                         overlay.style.display = 'none';
                     }
-                }, 320);
+                }, 500);
+            }
+
+            if (restoreFocus) {
+                hamburger.focus();
             }
         }
 
-        /* ── Hamburger Click Toggle ── */
         hamburger.addEventListener('click', function (e) {
             e.stopPropagation();
             if (sidebar.classList.contains('mobile-open')) {
-                closeNav();
+                closeNav(false);
             } else {
                 openNav();
             }
         });
 
-        /* ── Backdrop Overlay Click ── */
         if (overlay) {
             overlay.addEventListener('click', function (e) {
                 e.stopPropagation();
-                closeNav();
+                closeNav(false);
             });
         }
 
-        /* ── In-Sidebar Close Button Click ── */
         if (closeBtn) {
             closeBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
-                closeNav();
+                closeNav(true);
             });
         }
 
-        /* ── Keyboard Accessibility: Escape key ── */
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && sidebar.classList.contains('mobile-open')) {
-                closeNav();
+                closeNav(true);
             }
         });
 
-        /* ── Auto-close drawer when any navigation link is tapped ── */
         sidebar.querySelectorAll('.sidebar-link').forEach(function (link) {
             link.addEventListener('click', function () {
-                setTimeout(closeNav, 80);
+                setTimeout(function () { closeNav(false); }, 80);
             });
         });
 
-        /* ── Initial ARIA Accessibility Setup ── */
         hamburger.setAttribute('aria-expanded', 'false');
         hamburger.setAttribute('aria-label', 'Open navigation menu');
         hamburger.setAttribute('aria-controls', 'sidebar');
     }
 
-    /* Safely trigger initialization regardless of document load status */
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initMobileNav);
     } else {
