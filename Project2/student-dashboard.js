@@ -1,16 +1,8 @@
 /* ═══════════════════════════════════════════
    TALENT FLOW — Student Dashboard
    student-dashboard.js
-   Welcome-banner name comes from the signed-in Supabase account
-   (see the DOMContentLoaded handler below) — app-nav.js handles
-   the rest of the nav (small avatar, popup name/role). Courses,
-   assignments, and deadlines now come from Supabase via
-   TalentFlowData rather than empty placeholder arrays.
 ═══════════════════════════════════════════ */
 
-// auth.js is an ES module fetching an external dependency, so there's
-// no hard guarantee window.TalentFlowAuth exists the instant this
-// script's DOMContentLoaded callback fires.
 function waitForTalentFlowAuth(timeoutMs = 8000) {
     if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
     return new Promise((resolve) => {
@@ -27,7 +19,15 @@ function waitForTalentFlowAuth(timeoutMs = 8000) {
     });
 }
 
-// ── DATA (populated once auth resolves — see DOMContentLoaded below) ──
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 const STUDENT = {
     streak: 0,
 };
@@ -43,9 +43,46 @@ const ASSIGNMENTS = {
 
 const DEADLINES = [];
 
+// ── LOADING SKELETONS & ERROR STATES ──────
+
+function renderSkeletonList(container, rows = 3) {
+    if (!container) return;
+    container.innerHTML = Array.from({ length: rows }).map(() => `
+        <div class="skeleton-row" aria-hidden="true">
+            <div class="skel-block" style="width:40px;height:40px;border-radius:8px;flex-shrink:0;"></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+                <div class="skel-block" style="width:62%;height:16px;"></div>
+                <div class="skel-block" style="width:40%;height:12px;"></div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderLoadingStates() {
+    renderSkeletonList(document.getElementById('coursesList'), 3);
+    renderSkeletonList(document.getElementById('assignList'), 3);
+    renderSkeletonList(document.getElementById('deadlineList'), 2);
+}
+
+function renderErrorState(container, title, desc) {
+    if (!container) return;
+    container.innerHTML = `
+        <div class="empty-state">
+            <div class="empty-icon-box error" aria-hidden="true">
+                <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/>
+                </svg>
+            </div>
+            <p class="empty-title">${escapeHtml(title)}</p>
+            <p>${escapeHtml(desc)}</p>
+            <button class="empty-link" type="button" onclick="window.bootStudentDashboard()">Try again</button>
+        </div>
+    `;
+}
+
 // ── HELPERS ───────────────────────────────
 
-function animateNumber(el, target, suffix = '', duration = 800) {
+function animateNumber(el, target, suffix = '', duration = 500) {
     const start = performance.now();
     const step  = (now) => {
         const t    = Math.min((now - start) / duration, 1);
@@ -56,6 +93,7 @@ function animateNumber(el, target, suffix = '', duration = 800) {
     requestAnimationFrame(step);
 }
 
+/* Flat crisp sparkline without gradient fade */
 function drawSparkline(canvas, points, color = '#2563EB') {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -65,25 +103,9 @@ function drawSparkline(canvas, points, color = '#2563EB') {
 
     const min   = Math.min(...points), max = Math.max(...points);
     const range = max - min || 1;
-    const pad   = 3;
+    const pad   = 4;
     const xs    = points.map((_, i) => pad + (i / (points.length - 1)) * (W - pad * 2));
     const ys    = points.map(v => H - pad - ((v - min) / range) * (H - pad * 2));
-
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, color + '55');
-    grad.addColorStop(1, color + '00');
-
-    ctx.beginPath();
-    ctx.moveTo(xs[0], ys[0]);
-    for (let i = 1; i < xs.length; i++) {
-        const cx = (xs[i - 1] + xs[i]) / 2;
-        ctx.bezierCurveTo(cx, ys[i - 1], cx, ys[i], xs[i], ys[i]);
-    }
-    ctx.lineTo(xs[xs.length - 1], H);
-    ctx.lineTo(xs[0], H);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
 
     ctx.beginPath();
     ctx.moveTo(xs[0], ys[0]);
@@ -155,26 +177,32 @@ async function loadAssignmentsAndDeadlines() {
     };
 }
 
-// ── INIT ──────────────────────────────────
+let cachedAuth = null;
 
-document.addEventListener('DOMContentLoaded', async () => {
-    const auth = await waitForTalentFlowAuth();
-    if (!auth) {
+async function bootStudentDashboard() {
+    renderLoadingStates();
+
+    if (!cachedAuth) {
+        cachedAuth = await waitForTalentFlowAuth();
+    }
+    if (!cachedAuth) {
         document.querySelectorAll('.qs-value').forEach(el => { el.textContent = '—'; });
+        renderErrorState(document.getElementById('coursesList'), 'Unable to connect', 'Please refresh the page.');
+        renderErrorState(document.getElementById('assignList'), 'Unable to connect', 'Please refresh the page.');
         return;
     }
 
     let user = null;
     let profile = {};
     try {
-        user = await auth.requireAuth();
-        try { profile = (await auth.loadProfile(user.uid)) || {}; }
+        user = await cachedAuth.requireAuth();
+        try { profile = (await cachedAuth.loadProfile(user.uid)) || {}; }
         catch (err) { console.error('Profile read failed (using basic account info):', err); }
 
         const displayName = profile.fullName || user.displayName
-            || (user.email ? user.email.split('@')[0] : 'there');
+            || (user.email ? user.email.split('@')[0] : 'Student');
         const wbName = document.querySelector('.wb-name');
-        if (wbName) wbName.textContent = `${displayName} 👋`;
+        if (wbName) wbName.textContent = displayName;
     } catch (err) {
         console.error('Could not resolve signed-in user for welcome banner:', err);
         return;
@@ -182,10 +210,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!user) return;
     currentStudentId = user.uid;
 
-    // Real enrollments feed both the Active Courses list and the
-    // "Enrolled Courses" quick stat below.
+    let coursesError = false;
     try {
-        const enrollments = await auth.listMyEnrollments();
+        const enrollments = await cachedAuth.listMyEnrollments();
         COURSES = enrollments.map((e) => ({
             title:      e.courseTitle,
             thumb:      e.thumb,
@@ -195,32 +222,53 @@ document.addEventListener('DOMContentLoaded', async () => {
             instructor: e.instructorName || '',
         }));
     } catch (err) {
-        console.error('Could not load enrollments (showing none):', err);
+        console.error('Could not load enrollments:', err);
+        coursesError = true;
     }
-    setStat('Enrolled Courses', COURSES.length);
+    setStat('Enrolled courses', COURSES.length);
 
-    let avgGrade = 0, gradedCount = 0;
+    let avgGrade = 0, gradedCount = 0, assignError = false;
     try {
         const result = await loadAssignmentsAndDeadlines();
         avgGrade = result.avgGrade;
         gradedCount = result.gradedCount;
     } catch (err) {
-        console.error('Could not load assignments (showing none):', err);
+        console.error('Could not load assignments:', err);
+        assignError = true;
     }
-    setStat('Assignments Done', gradedCount);
-    setStat('Assignments Pending', ASSIGNMENTS.pending.length);
-    setStat('Avg. Grade', avgGrade, '%');
+    setStat('Assignments done', gradedCount);
+    setStat('Assignments pending', ASSIGNMENTS.pending.length);
+    setStat('Average grade', avgGrade, '%');
 
-    setGreeting();
     animateStreak();
     initQuickStats();
-    renderCourses();
-    renderAssignments('pending');
+
+    if (coursesError) {
+        renderErrorState(document.getElementById('coursesList'), 'Unable to load courses', 'Check your connection and try again.');
+    } else {
+        renderCourses();
+    }
+
+    if (assignError) {
+        renderErrorState(document.getElementById('assignList'), 'Unable to load assignments', 'Check your connection and try again.');
+        renderErrorState(document.getElementById('deadlineList'), 'Unable to load deadlines', 'Check your connection and try again.');
+    } else {
+        renderAssignments(currentTab);
+        renderDeadlines();
+    }
+}
+
+window.bootStudentDashboard = bootStudentDashboard;
+
+// ── INIT ──────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', async () => {
+    setGreeting();
     initAssignTabs();
-    renderDeadlines();
     initModal();
     initNav();
     initWelcomeDismiss();
+    await bootStudentDashboard();
 });
 
 function setStat(label, value, suffix = '') {
@@ -241,9 +289,10 @@ function setStat(label, value, suffix = '') {
 function setGreeting() {
     const h  = new Date().getHours();
     const el = document.getElementById('greeting');
-    if (h < 12) el.textContent = 'Good morning,';
-    else if (h < 17) el.textContent = 'Good afternoon,';
-    else el.textContent = 'Good evening,';
+    if (!el) return;
+    if (h < 12) el.textContent = 'Good morning';
+    else if (h < 17) el.textContent = 'Good afternoon';
+    else el.textContent = 'Good evening';
 }
 
 // ── STREAK ────────────────────────────────
@@ -251,7 +300,7 @@ function setGreeting() {
 function animateStreak() {
     const el = document.getElementById('streakCount');
     if (!el) return;
-    animateNumber(el, STUDENT.streak, '', 1000);
+    animateNumber(el, STUDENT.streak, '', 500);
 }
 
 // ── QUICK STATS ───────────────────────────
@@ -259,9 +308,9 @@ function animateStreak() {
 function initQuickStats() {
     document.querySelectorAll('.qs-card').forEach(card => {
         const valEl  = card.querySelector('.qs-value');
-        const target = parseInt(valEl.dataset.target) || 0;
+        const target = parseInt(valEl.dataset.target, 10) || 0;
         const suffix = valEl.dataset.suffix || '';
-        animateNumber(valEl, target, suffix, 900);
+        animateNumber(valEl, target, suffix, 500);
 
         const canvas = card.querySelector('.qs-spark');
         if (canvas) {
@@ -274,24 +323,29 @@ function initQuickStats() {
 
 function renderCourses() {
     const list = document.getElementById('coursesList');
+    if (!list) return;
 
     if (COURSES.length === 0) {
         list.innerHTML = `
             <div class="empty-state">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
-                </svg>
-                <p>No courses yet — <a href="courses.html">browse courses</a> to get started.</p>
+                <div class="empty-icon-box" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
+                    </svg>
+                </div>
+                <p class="empty-title">No active courses yet</p>
+                <p>Browse available courses to begin learning.</p>
+                <a class="empty-link" href="courses.html">Browse courses</a>
             </div>`;
         return;
     }
 
     list.innerHTML = COURSES.map((c, i) => `
-        <div class="course-row" style="animation-delay:${i * 60}ms">
-            <img class="cr-thumb" src="${c.thumb}" alt="${c.title}">
+        <div class="course-row" style="animation-delay:${i * 45}ms">
+            <img class="cr-thumb" src="${escapeHtml(c.thumb)}" alt="${escapeHtml(c.title)}">
             <div class="cr-info">
-                <p class="cr-title">${c.title}</p>
-                <p class="cr-meta">${c.instructor} · ${c.completed}/${c.lessons} lessons</p>
+                <p class="cr-title">${escapeHtml(c.title)}</p>
+                <p class="cr-meta">${escapeHtml(c.instructor || 'Instructor')} · ${c.completed}/${c.lessons} lessons</p>
                 <div class="cr-progress-bar">
                     <div class="cr-progress-fill" data-progress="${c.progress}"></div>
                 </div>
@@ -305,7 +359,7 @@ function renderCourses() {
             document.querySelectorAll('.cr-progress-fill').forEach(bar => {
                 bar.style.width = bar.dataset.progress + '%';
             });
-        }, 200);
+        }, 120);
     });
 }
 
@@ -315,33 +369,36 @@ let currentTab = 'pending';
 
 function renderAssignments(tab) {
     const list  = document.getElementById('assignList');
+    if (!list) return;
     const items = ASSIGNMENTS[tab];
 
     if (!items || items.length === 0) {
         list.innerHTML = `
             <div class="empty-state">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
-                </svg>
-                <p>Nothing here — you're all caught up!</p>
+                <div class="empty-icon-box" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                    </svg>
+                </div>
+                <p class="empty-title">Nothing here</p>
+                <p>You are all caught up in this view.</p>
             </div>`;
         return;
     }
 
     list.innerHTML = items.map((a, i) => {
         const actionBtn = tab === 'pending'
-            ? `<button class="ai-action-btn" onclick="openSubmitModal('${a.title.replace(/'/g, "\\'")}', '${a.course.replace(/'/g, "\\'")}')">Submit</button>`
+            ? `<button class="ai-action-btn" type="button" data-title="${escapeHtml(a.title)}" data-course="${escapeHtml(a.course)}">Submit</button>`
             : '';
-        const gradeTag = a.grade ? `<span class="ai-grade">${a.grade}</span>` : '';
+        const gradeTag = a.grade ? `<span class="ai-grade">${escapeHtml(a.grade)}</span>` : '';
         return `
-            <div class="assign-item" style="animation-delay:${i * 50}ms">
-                <div class="ai-status-dot ${tab === 'pending' ? 'pending' : tab === 'submitted' ? 'submitted' : 'graded'}"></div>
+            <div class="assign-item" style="animation-delay:${i * 40}ms">
+                <div class="ai-status-dot ${tab === 'pending' ? 'pending' : tab === 'submitted' ? 'submitted' : 'graded'}" aria-hidden="true"></div>
                 <div class="ai-body">
-                    <p class="ai-title">${a.title}</p>
-                    <p class="ai-course">${a.course}</p>
+                    <p class="ai-title">${escapeHtml(a.title)}</p>
+                    <p class="ai-course">${escapeHtml(a.course)}</p>
                     <div class="ai-footer">
-                        <span class="ai-due ${a.urgency}">${a.dueLabel}</span>
+                        <span class="ai-due ${a.urgency}">${escapeHtml(a.dueLabel)}</span>
                         ${gradeTag}
                         ${actionBtn}
                     </div>
@@ -360,6 +417,13 @@ function initAssignTabs() {
             renderAssignments(currentTab);
         });
     });
+
+    const assignList = document.getElementById('assignList');
+    assignList?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.ai-action-btn');
+        if (!btn) return;
+        openSubmitModal(btn.dataset.title, btn.dataset.course);
+    });
 }
 
 // ── DEADLINES ─────────────────────────────
@@ -367,12 +431,17 @@ function initAssignTabs() {
 function renderDeadlines() {
     const list  = document.getElementById('deadlineList');
     const badge = document.getElementById('deadlineCount');
+    if (!list) return;
     const now   = new Date();
 
     if (badge) badge.textContent = DEADLINES.length;
 
     if (!DEADLINES.length) {
-        list.innerHTML = `<p style="text-align:center;color:var(--slate-4);padding:20px;font-size:13px">Nothing due right now.</p>`;
+        list.innerHTML = `
+            <div class="empty-state">
+                <p class="empty-title">No upcoming deadlines</p>
+                <p>New assignment due dates will appear here.</p>
+            </div>`;
         return;
     }
 
@@ -383,14 +452,14 @@ function renderDeadlines() {
         const urgency  = daysLeft <= 3 ? 'urgent' : daysLeft <= 7 ? 'soon' : 'normal';
         const label    = daysLeft === 1 ? 'Tomorrow' : daysLeft <= 0 ? 'Overdue' : `${daysLeft}d left`;
         return `
-            <div class="dl-item" style="animation-delay:${i * 60}ms">
+            <div class="dl-item" style="animation-delay:${i * 45}ms">
                 <div class="dl-date-box ${urgency}">
                     <span class="dl-day">${d.date.getDate()}</span>
                     <span class="dl-month">${MONTHS[d.date.getMonth()]}</span>
                 </div>
                 <div class="dl-info">
-                    <p class="dl-title">${d.title}</p>
-                    <p class="dl-course">${d.course}</p>
+                    <p class="dl-title">${escapeHtml(d.title)}</p>
+                    <p class="dl-course">${escapeHtml(d.course)}</p>
                 </div>
                 <span class="dl-days-left ${urgency}">${label}</span>
             </div>`;
@@ -421,12 +490,8 @@ function initModal() {
 
     confirmBtn.addEventListener('click', async () => {
         if (!currentAssignment) return;
-        // The dashboard only knows the assignment by title/course (that's
-        // all the summary cards carry) — the assignments page is the
-        // fuller, id-backed place to submit; this quick action points
-        // there so the real record actually gets updated.
         modal.classList.remove('open');
-        showToast('Opening your assignments so you can attach your work…');
+        showToast('Opening your assignments so you can attach your work.');
         setTimeout(() => { window.location.href = 'assignment.html'; }, 700);
     });
 }
@@ -435,37 +500,13 @@ function initModal() {
 
 function showToast(msg) {
     const t = document.createElement('div');
+    t.className = 'dash-toast';
     t.textContent = msg;
-    Object.assign(t.style, {
-        position:   'fixed',
-        bottom:     '28px',
-        right:      '28px',
-        background: '#0F172A',
-        color:      'white',
-        padding:    '12px 22px',
-        borderRadius: '12px',
-        fontSize:   '14px',
-        fontWeight: '600',
-        fontFamily: 'Plus Jakarta Sans, sans-serif',
-        boxShadow:  '0 8px 24px rgba(0,0,0,0.2)',
-        zIndex:     '9999',
-        animation:  'toastIn 0.3s ease',
-        opacity:    '1',
-        transition: 'opacity 0.4s',
-    });
-
-    if (!document.getElementById('toast-style')) {
-        const s = document.createElement('style');
-        s.id = 'toast-style';
-        s.textContent = `@keyframes toastIn {
-            from { opacity:0; transform:translateY(12px); }
-            to   { opacity:1; transform:translateY(0); }
-        }`;
-        document.head.appendChild(s);
-    }
-
     document.body.appendChild(t);
-    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 3000);
+    setTimeout(() => {
+        t.style.opacity = '0';
+        setTimeout(() => t.remove(), 300);
+    }, 3000);
 }
 
 // ── NAV ───────────────────────────────────
@@ -507,13 +548,9 @@ function initWelcomeDismiss() {
     const banner = document.getElementById('welcomeBanner');
     if (!btn || !banner) return;
     btn.addEventListener('click', () => {
-        banner.style.transition  = 'opacity 0.3s, transform 0.3s, max-height 0.4s, margin 0.4s, padding 0.4s';
-        banner.style.opacity     = '0';
-        banner.style.transform   = 'translateY(-8px)';
-        banner.style.maxHeight   = '0';
-        banner.style.marginBottom = '0';
-        banner.style.paddingTop  = '0';
-        banner.style.paddingBottom = '0';
-        setTimeout(() => banner.remove(), 420);
+        banner.style.transition    = 'opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1)';
+        banner.style.opacity       = '0';
+        banner.style.transform     = 'translateY(-8px)';
+        setTimeout(() => banner.remove(), 320);
     });
 }
