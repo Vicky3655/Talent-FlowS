@@ -1,7 +1,8 @@
-/* ─── STATE (populated from Firebase/Firestore — see init() at the bottom) ─── */
+/* ─── STATE ─── */
 let STUDENTS = [];
-let COURSES = [];           // [{id, title}]
+let COURSES = [];
 let currentInstructorId = null;
+let hasLoadError = false;
 
 /* ─── OFFICIAL GOOGLE MEET SVG ────────── */
 const GMEET_SVG = `<svg class="gmeet-icon" viewBox="0 0 256 211" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -14,10 +15,10 @@ const GMEET_SVG = `<svg class="gmeet-icon" viewBox="0 0 256 211" fill="none" xml
     <path d="M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554z" fill="#FFBA00"/>
 </svg>`;
 
-/* ─── AVATAR COLOUR PALETTE ───────────── */
+/* ─── AVATAR COLOUR PALETTE (>= 4.5:1 contrast with white initials) ───────────── */
 const AVATAR_COLORS = [
-    '#2563EB','#7C3AED','#16A34A','#EA580C',
-    '#0891B2','#DB2777','#D97706','#059669',
+    '#1D4ED8','#6D28D9','#15803D','#C2410C',
+    '#0E7490','#BE185D','#B45309','#047857',
 ];
 
 function escapeHtml(value) {
@@ -41,26 +42,24 @@ function initials(name) {
 
 /* ─── GRADE COLOUR ────────────────────── */
 function gradeColor(g) {
-    if (g >= 85) return '#16A34A';
-    if (g >= 70) return '#2563EB';
-    if (g >= 55) return '#D97706';
-    return '#DC2626';
+    if (g >= 85) return 'var(--text-success)';
+    if (g >= 70) return 'var(--text-info)';
+    if (g >= 55) return 'var(--text-warning)';
+    return 'var(--text-error)';
 }
 
 /* ─── TOAST ───────────────────────────── */
 let toastTimer;
 function showToast(msg) {
     const el = document.getElementById('toast');
-    if (!el) return;
-    el.textContent = msg;
+    const msgEl = document.getElementById('toastMsg');
+    if (!el || !msgEl) return;
+    msgEl.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 
-// auth.js is an ES module fetching an external dependency, so there's
-// no hard guarantee window.TalentFlowAuth exists the instant this
-// script runs. Poll briefly instead of assuming it's already there.
 function waitForTalentFlowAuth(timeoutMs = 8000) {
     if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
     return new Promise((resolve) => {
@@ -81,9 +80,9 @@ function waitForTalentFlowAuth(timeoutMs = 8000) {
 let currentView   = 'table';
 let searchQuery   = '';
 let statusFilter  = 'all';
-let courseFilter  = 'all';      // 'all' or a course id
+let courseFilter  = 'all';
 let sortKey       = 'name';
-let sortDir       = 1;          // 1 asc, -1 desc
+let sortDir       = 1;
 let currentPage   = 1;
 const PER_PAGE    = 8;
 
@@ -100,6 +99,43 @@ const courseSel    = document.getElementById('courseFilter');
 const viewTableBtn = document.getElementById('viewTable');
 const viewGridBtn  = document.getElementById('viewGrid');
 
+/* ─── LOADING SKELETONS ───────────────── */
+function renderLoadingSkeleton() {
+    statCardsEl.innerHTML = Array.from({ length: 4 }).map(() => `
+        <div class="stat-card" aria-hidden="true">
+            <div class="card-top">
+                <div class="skel-block" style="width:40px;height:40px;border-radius:8px;"></div>
+                <div class="skel-block" style="width:56px;height:20px;border-radius:9999px;"></div>
+            </div>
+            <div class="skel-block" style="width:64px;height:36px;margin-bottom:8px;"></div>
+            <div class="skel-block" style="width:112px;height:16px;"></div>
+        </div>
+    `).join('');
+
+    emptyState.classList.remove('visible');
+    pagination.innerHTML = '';
+    tableBody.innerHTML = Array.from({ length: 4 }).map(() => `
+        <div class="skeleton-row" aria-hidden="true">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <div class="skel-block" style="width:40px;height:40px;border-radius:9999px;flex-shrink:0;"></div>
+                <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                    <div class="skel-block" style="width:65%;height:14px;"></div>
+                    <div class="skel-block" style="width:45%;height:12px;"></div>
+                </div>
+            </div>
+            <div class="skel-courses skel-block" style="width:40px;height:16px;"></div>
+            <div class="skel-grade skel-block" style="width:40px;height:16px;"></div>
+            <div class="skel-status skel-block" style="width:72px;height:24px;border-radius:9999px;"></div>
+            <div class="skel-last skel-block" style="width:72px;height:14px;"></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <div class="skel-block" style="width:32px;height:32px;border-radius:8px;"></div>
+                <div class="skel-block" style="width:32px;height:32px;border-radius:9999px;"></div>
+                <div class="skel-block" style="width:32px;height:32px;border-radius:8px;"></div>
+            </div>
+        </div>
+    `).join('');
+}
+
 /* ─── STAT CARDS ──────────────────────── */
 function renderStatCards() {
     const total    = STUDENTS.length;
@@ -109,20 +145,20 @@ function renderStatCards() {
     const atRisk   = STUDENTS.filter(s => s.status === 'at-risk').length;
 
     const cards = [
-        { label: 'Total Students', value: total,    badge: 'neutral', badgeText: 'All time',    accent: '#2563EB', accentL: '#EFF6FF',
-          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#2563EB"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/></svg>` },
-        { label: 'Active Learners', value: active,   badge: 'up',      badgeText: total ? `${Math.round(active/total*100)}%` : '—',  accent: '#16A34A', accentL: '#F0FDF4',
-          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#16A34A"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>` },
-        { label: 'Average Grade', value: `${avgGrade}%`, badge: avgGrade >= 75 ? 'up' : 'warn', badgeText: avgGrade >= 75 ? 'Good' : 'Fair', accent: '#7C3AED', accentL: '#F5F3FF',
-          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#7C3AED"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>` },
-        { label: 'At-Risk Students', value: atRisk,  badge: atRisk > 3 ? 'warn' : 'neutral', badgeText: `Need help`, accent: '#EA580C', accentL: '#FFF7ED',
-          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#EA580C"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>` },
+        { label: 'Total students', value: total, badge: 'neutral', badgeText: 'All time', accentL: 'var(--surface-info-subtle)',
+          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="var(--icon-info)" stroke-linecap="round" stroke-linejoin="round"><path d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/></svg>` },
+        { label: 'Active learners', value: active, badge: 'up', badgeText: total ? `${Math.round(active / total * 100)}%` : '—', accentL: 'var(--surface-success-subtle)',
+          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="var(--icon-success)" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>` },
+        { label: 'Average grade', value: `${avgGrade}%`, badge: avgGrade >= 75 ? 'up' : 'warn', badgeText: avgGrade >= 75 ? 'Good' : 'Fair', accentL: 'var(--surface-accent-subtle)',
+          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="var(--icon-accent)" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>` },
+        { label: 'At risk students', value: atRisk, badge: atRisk > 3 ? 'warn' : 'neutral', badgeText: 'Need help', accentL: 'var(--surface-warning-subtle)',
+          icon: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="var(--icon-warning)" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>` },
     ];
 
-    statCardsEl.innerHTML = cards.map(c => `
-        <div class="stat-card" style="--accent:${c.accent};--accent-l:${c.accentL}">
+    statCardsEl.innerHTML = cards.map((c, i) => `
+        <div class="stat-card" style="animation-delay:${i * 50}ms">
             <div class="card-top">
-                <div class="card-icon">${c.icon}</div>
+                <div class="card-icon" style="background:${c.accentL}">${c.icon}</div>
                 <span class="card-badge ${c.badge}">${c.badgeText}</span>
             </div>
             <div class="card-value">${c.value}</div>
@@ -133,7 +169,7 @@ function renderStatCards() {
 
 /* ─── COURSE FILTER DROPDOWN ──────────── */
 function populateCourseFilter() {
-    courseSel.innerHTML = '<option value="all">All Courses</option>';
+    courseSel.innerHTML = '<option value="all">All courses</option>';
     COURSES.forEach((c) => {
         const opt = document.createElement('option');
         opt.value = c.id;
@@ -171,12 +207,12 @@ function filtered() {
 /* ─── AVATAR HTML ─────────────────────── */
 function handleAvatarError(img) {
     const name = img.dataset.name || '?';
-    const size = parseInt(img.dataset.size || '38', 10);
+    const size = parseInt(img.dataset.size || '40', 10);
     img.replaceWith(initialsNode(name, size));
 }
 window.handleAvatarError = handleAvatarError;
 
-function avatarHtml(s, size = 38) {
+function avatarHtml(s, size = 40) {
     const name = s.name || 'Student';
     if (s.avatar) {
         return `<img class="sr-avatar" src="${escapeHtml(s.avatar)}" width="${size}" height="${size}"
@@ -203,17 +239,17 @@ function actionButtonsHtml(studentKey) {
     const safeKey = escapeHtml(studentKey);
     return `
         <button class="action-btn" data-action="view" data-student="${safeKey}" title="View profile" aria-label="View profile">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
+                <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
             </svg>
         </button>
         <button class="action-btn meet-btn" data-action="meet" data-student="${safeKey}" title="Schedule Google Meet" aria-label="Schedule Google Meet">
             ${GMEET_SVG}
         </button>
         <button class="action-btn" data-action="message" data-student="${safeKey}" title="Send message" aria-label="Send message">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/>
             </svg>
         </button>
     `;
@@ -226,7 +262,7 @@ function getStudentKey(s, fallbackIdx) {
 /* ─── TABLE ROW HTML ──────────────────── */
 function rowHtml(s, delay, idx) {
     const courseNames = (s.courseTitles || []).join(', ');
-    const statusLabel = s.status === 'at-risk' ? 'At Risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
+    const statusLabel = s.status === 'at-risk' ? 'At risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
     const key = getStudentKey(s, idx);
     return `
     <div class="student-row" style="animation-delay:${delay}ms">
@@ -254,7 +290,7 @@ function rowHtml(s, delay, idx) {
 
 /* ─── GRID CARD HTML ──────────────────── */
 function cardHtml(s, idx) {
-    const statusLabel = s.status === 'at-risk' ? 'At Risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
+    const statusLabel = s.status === 'at-risk' ? 'At risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
     const key = getStudentKey(s, idx);
     return `
     <div class="student-card">
@@ -275,7 +311,7 @@ function cardHtml(s, idx) {
                 <div class="sc-stat-lbl">Courses</div>
             </div>
             <div class="sc-stat">
-                <div class="sc-stat-val" style="font-size:13px;color:var(--slate-5)">${formatDateShort(s.enrolledAt)}</div>
+                <div class="sc-stat-val" style="font-size:14px;color:var(--text-tertiary)">${formatDateShort(s.enrolledAt)}</div>
                 <div class="sc-stat-lbl">Enrolled</div>
             </div>
         </div>
@@ -297,8 +333,8 @@ function renderPagination(total) {
     const end   = Math.min(currentPage * PER_PAGE, total);
 
     let btns = `<button class="page-btn" id="prevBtn" ${currentPage === 1 ? 'disabled' : ''}>
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15.75 19.5 8.25 12l7.5-7.5"/>
         </svg>
     </button>`;
 
@@ -307,13 +343,13 @@ function renderPagination(total) {
     }
 
     btns += `<button class="page-btn" id="nextBtn" ${currentPage === pages ? 'disabled' : ''}>
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m8.25 4.5 7.5 7.5-7.5 7.5"/>
         </svg>
     </button>`;
 
     pagination.innerHTML = `
-        <span class="page-info">Showing ${start}–${end} of ${total} students</span>
+        <span class="page-info">Showing ${start} to ${end} of ${total} students</span>
         <div class="page-btns">${btns}</div>`;
 
     pagination.querySelectorAll('[data-page]').forEach(btn => {
@@ -327,12 +363,62 @@ function renderPagination(total) {
 
 /* ─── MAIN RENDER ─────────────────────── */
 function render() {
+    const emptyIconBox = document.getElementById('emptyIconBox');
+    const emptyTitle   = document.getElementById('emptyTitle');
+    const emptyDesc    = document.getElementById('emptyDesc');
+    const emptyBtn     = document.getElementById('emptyActionBtn');
+
+    if (hasLoadError) {
+        tableWrap.style.display = '';
+        gridWrap.classList.remove('visible');
+        tableBody.innerHTML = '';
+        pagination.innerHTML = '';
+        emptyState.classList.add('visible');
+        emptyIconBox?.classList.add('error');
+        if (emptyTitle) emptyTitle.textContent = 'Unable to load students';
+        if (emptyDesc)  emptyDesc.textContent  = 'Check your internet connection and try loading your student roster again.';
+        if (emptyBtn) {
+            emptyBtn.textContent = 'Try again';
+            emptyBtn.onclick = loadStudentsAndRender;
+        }
+        return;
+    }
+
+    emptyIconBox?.classList.remove('error');
+
     const list = filtered();
     const isEmpty = list.length === 0;
     const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
     if (currentPage > totalPages) currentPage = totalPages;
 
     emptyState.classList.toggle('visible', isEmpty);
+
+    if (isEmpty) {
+        if (STUDENTS.length > 0) {
+            if (emptyTitle) emptyTitle.textContent = 'No matching students';
+            if (emptyDesc)  emptyDesc.textContent  = 'Try adjusting your search query or status and course filters.';
+            if (emptyBtn) {
+                emptyBtn.textContent = 'Clear filters';
+                emptyBtn.onclick = () => {
+                    searchQuery = '';
+                    statusFilter = 'all';
+                    courseFilter = 'all';
+                    searchInput.value = '';
+                    statusSel.value = 'all';
+                    courseSel.value = 'all';
+                    currentPage = 1;
+                    render();
+                };
+            }
+        } else {
+            if (emptyTitle) emptyTitle.textContent = 'No students enrolled yet';
+            if (emptyDesc)  emptyDesc.textContent  = 'Invite students by email or share an invite link to grow your cohort.';
+            if (emptyBtn) {
+                emptyBtn.textContent = 'Invite student';
+                emptyBtn.onclick = () => document.getElementById('inviteBtn')?.click();
+            }
+        }
+    }
 
     if (currentView === 'table') {
         tableWrap.style.display = '';
@@ -341,13 +427,13 @@ function render() {
         if (!isEmpty) {
             const start = (currentPage - 1) * PER_PAGE;
             const page  = list.slice(start, start + PER_PAGE);
-            tableBody.innerHTML = page.map((s, i) => rowHtml(s, i * 40, start + i)).join('');
+            tableBody.innerHTML = page.map((s, i) => rowHtml(s, i * 35, start + i)).join('');
         } else {
             tableBody.innerHTML = '';
         }
         renderPagination(list.length);
     } else {
-        tableWrap.style.display = 'none';
+        tableWrap.style.display = isEmpty ? '' : 'none';
         gridWrap.classList.add('visible');
         gridWrap.innerHTML = isEmpty ? '' : list.map((s, i) => cardHtml(s, i)).join('');
         pagination.innerHTML = '';
@@ -409,7 +495,7 @@ function toGoogleCalendarUtc(dateObj) {
 }
 
 function openMeetModal(student = null) {
-    meetStudentSelect.innerHTML = '<option value="">General / All Students</option>';
+    meetStudentSelect.innerHTML = '<option value="">General / all students</option>';
     STUDENTS.forEach((s, idx) => {
         const opt = document.createElement('option');
         opt.value = getStudentKey(s, idx);
@@ -431,9 +517,9 @@ function openMeetModal(student = null) {
         if (student.courseIds?.length) {
             meetCourseSelect.value = student.courseIds[0];
         }
-        meetTitleEl.value = `1-on-1 Session with ${student.name}`;
+        meetTitleEl.value = `Session with ${student.name}`;
     } else {
-        meetTitleEl.value = 'Instructor Office Hours';
+        meetTitleEl.value = 'Instructor office hours';
     }
 
     const now = new Date();
@@ -468,14 +554,14 @@ meetStudentSelect.addEventListener('change', () => {
     const selectedKey = meetStudentSelect.value;
     const student = STUDENTS.find((s, i) => getStudentKey(s, i) === selectedKey);
     if (student) {
-        if (!meetTitleEl.value || meetTitleEl.value === 'Instructor Office Hours' || meetTitleEl.value.startsWith('1-on-1 Session with ')) {
-            meetTitleEl.value = `1-on-1 Session with ${student.name}`;
+        if (!meetTitleEl.value || meetTitleEl.value === 'Instructor office hours' || meetTitleEl.value.startsWith('Session with ')) {
+            meetTitleEl.value = `Session with ${student.name}`;
         }
         if (student.courseIds?.length) {
             meetCourseSelect.value = student.courseIds[0];
         }
-    } else if (meetTitleEl.value.startsWith('1-on-1 Session with ')) {
-        meetTitleEl.value = 'Instructor Office Hours';
+    } else if (meetTitleEl.value.startsWith('Session with ')) {
+        meetTitleEl.value = 'Instructor office hours';
     }
 });
 
@@ -502,7 +588,7 @@ meetForm.addEventListener('submit', e => {
     if (student) detailsParts.push(`Student: ${student.name}`);
     if (course)  detailsParts.push(`Course: ${course.title}`);
     if (meetAgendaEl.value.trim()) detailsParts.push(`\nAgenda:\n${meetAgendaEl.value.trim()}`);
-    detailsParts.push('\nScheduled via Talent Flow — Click "Add Google Meet video conferencing" in Google Calendar.');
+    detailsParts.push('\nScheduled via Talent Flow. Click "Add Google Meet video conferencing" in Google Calendar.');
 
     const params = new URLSearchParams({
         action: 'TEMPLATE',
@@ -523,36 +609,36 @@ meetForm.addEventListener('submit', e => {
 
 function openProfileModal(student) {
     const statusLabel = student.status === 'at-risk'
-        ? 'At Risk'
+        ? 'At risk'
         : student.status.charAt(0).toUpperCase() + student.status.slice(1);
     const coursesHtml = (student.courseTitles || []).length
         ? student.courseTitles.map(t => `<span class="profile-course-tag">${escapeHtml(t)}</span>`).join('')
-        : '<span style="font-size:13px;color:var(--slate-4)">Not enrolled in any course</span>';
+        : '<span style="font-size:14px;color:var(--text-tertiary)">Not enrolled in any course</span>';
 
     profileBody.innerHTML = `
         <div class="profile-top">
-            ${avatarHtml(student, 52)}
+            ${avatarHtml(student, 48)}
             <div style="min-width:0;flex:1">
                 <div class="profile-name">${escapeHtml(student.name)}</div>
-                <div class="profile-meta">${escapeHtml(student.email || 'Enrolled Learner')}</div>
+                <div class="profile-meta">${escapeHtml(student.email || 'Enrolled learner')}</div>
                 <div style="margin-top:8px"><span class="status-pill ${escapeHtml(student.status)}">${escapeHtml(statusLabel)}</span></div>
             </div>
         </div>
         <div class="profile-stats">
             <div class="profile-stat-box">
                 <div class="profile-stat-val" style="color:${gradeColor(student.grade || 0)}">${student.grade !== null && student.grade !== undefined ? student.grade + '%' : '—'}</div>
-                <div class="profile-stat-lbl">Avg. Grade</div>
+                <div class="profile-stat-lbl">Average grade</div>
             </div>
             <div class="profile-stat-box">
                 <div class="profile-stat-val">${(student.courseIds || []).length}</div>
                 <div class="profile-stat-lbl">Courses</div>
             </div>
             <div class="profile-stat-box">
-                <div class="profile-stat-val" style="font-size:14px;padding-top:3px">${formatDateShort(student.enrolledAt)}</div>
+                <div class="profile-stat-val" style="font-size:14px;line-height:28px;color:var(--text-tertiary)">${formatDateShort(student.enrolledAt)}</div>
                 <div class="profile-stat-lbl">Enrolled</div>
             </div>
         </div>
-        <div class="field-label">Enrolled Courses</div>
+        <div class="field-label">Enrolled courses</div>
         <div class="profile-courses-list">${coursesHtml}</div>
         <div class="profile-actions">
             <button type="button" class="btn-modal-cancel" id="profileCloseAction">Close</button>
@@ -603,9 +689,9 @@ function handleStudentActionClick(e) {
         openMeetModal(student);
     } else if (action === 'message') {
         if (student.email) {
-            window.location.href = `mailto:${encodeURIComponent(student.email)}?subject=${encodeURIComponent('Talent Flow Check-in')}`;
+            window.location.href = `mailto:${encodeURIComponent(student.email)}?subject=${encodeURIComponent('Talent Flow check in')}`;
         } else {
-            showToast(`Direct messaging for ${student.name} — schedule a Google Meet or use email.`);
+            showToast(`Direct messaging for ${student.name}: schedule a Google Meet or use email.`);
         }
     }
 }
@@ -613,11 +699,6 @@ function handleStudentActionClick(e) {
 tableBody.addEventListener('click', handleStudentActionClick);
 gridWrap.addEventListener('click', handleStudentActionClick);
 
-// EmailJS — get these from dashboard.emailjs.com:
-//   EJS_KEY      → Account → General → Public Key
-//   EJS_TEMPLATE → Email Templates → your template's ID
-// Until BOTH are filled in (neither left as the placeholder below),
-// invites run in demo mode: the UI simulates sending but no real email goes out.
 const EJS_KEY      = 'YRtV6OjHqgCt9kEUR';
 const EJS_SERVICE  = 'service_f4dl4md';
 const EJS_TEMPLATE = 'template_t02zlfa';
@@ -793,8 +874,8 @@ function persistInvite(token, email, courseIds, message) {
             const div = document.createElement('div');
             div.className = 'chip';
             div.innerHTML = `${escapeHtml(email)}<button class="chip-x" type="button" aria-label="Remove ${escapeHtml(email)}">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 18L18 6M6 6l12 12"/>
                 </svg></button>`;
             div.querySelector('.chip-x').addEventListener('click', () => removeChip(email));
             chipInput.insertBefore(div, emailTyping);
@@ -802,12 +883,12 @@ function persistInvite(token, email, courseIds, message) {
     }
 
     function shakeChipInput() {
-        chipInput.style.borderColor = '#EF4444';
+        chipInput.style.borderColor = 'var(--border-error)';
         chipInput.animate(
             [{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' },
              { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' },
              { transform: 'translateX(0)' }],
-            { duration: 300, easing: 'ease' }
+            { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
         );
         setTimeout(() => { chipInput.style.borderColor = ''; }, 700);
     }
@@ -824,15 +905,15 @@ function persistInvite(token, email, courseIds, message) {
 
     function buildCourseChecks(container, selectedArr) {
         if (!COURSES.length) {
-            container.innerHTML = `<p style="grid-column:1/-1;font-size:12.5px;color:var(--slate-4);padding:6px 2px">You don't have any courses yet.</p>`;
+            container.innerHTML = `<p style="grid-column:1/-1;font-size:12px;color:var(--text-tertiary);padding:4px 0">You do not have any courses yet.</p>`;
             return;
         }
         container.innerHTML = COURSES.map((c, i) => `
             <label class="course-check-item${selectedArr.includes(i) ? ' checked' : ''}" data-idx="${i}">
                 <input type="checkbox" ${selectedArr.includes(i) ? 'checked' : ''}>
                 <div class="check-box">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m4.5 12.75 6 6 9-13.5"/>
                     </svg>
                 </div>
                 <div class="check-name">${escapeHtml(c.title)}</div>
@@ -875,7 +956,7 @@ function persistInvite(token, email, courseIds, message) {
                 <div class="pi-icon">
                     <div class="pi-spin" style="display:none"></div>
                     <svg class="pi-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="9" stroke="#CBD5E1" stroke-width="2"/>
+                        <circle cx="12" cy="12" r="9" stroke="var(--border-secondary)" stroke-width="1.75"/>
                     </svg>
                 </div>
                 <div class="pi-email">${escapeHtml(email)}</div>
@@ -895,16 +976,16 @@ function persistInvite(token, email, courseIds, message) {
         if (status === 'sending') {
             spinner.style.display = '';
             svg.style.display = 'none';
-            badge.textContent = 'Sending…';
+            badge.textContent = 'Sending...';
         } else if (status === 'sent') {
             spinner.style.display = 'none';
             svg.style.display = '';
-            svg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" fill="none" stroke="#16A34A" stroke-width="2"/>`;
-            badge.textContent = 'Sent ✓';
+            svg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" fill="none" stroke="var(--icon-success)" stroke-width="1.75"/>`;
+            badge.textContent = 'Sent';
         } else if (status === 'failed') {
             spinner.style.display = 'none';
             svg.style.display = '';
-            svg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" fill="none" stroke="#DC2626" stroke-width="2"/>`;
+            svg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" fill="none" stroke="var(--icon-error)" stroke-width="1.75"/>`;
             badge.textContent = 'Failed';
         }
     }
@@ -920,8 +1001,8 @@ function persistInvite(token, email, courseIds, message) {
             progressCheck.classList.remove('hidden');
             progressCheck.classList.toggle('error-state', icon === 'error');
             progressCheck.innerHTML = icon === 'error'
-                ? `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`
-                : `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`;
+                ? `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18L18 6M6 6l12 12"/></svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.75 6 6 9-13.5"/></svg>`;
         }
     }
 
@@ -943,7 +1024,7 @@ function persistInvite(token, email, courseIds, message) {
 
         buildProgressList(emailList);
         setProgressHead(
-            `Sending ${emailList.length} invite${emailList.length > 1 ? 's' : ''}…`,
+            `Sending ${emailList.length} invite${emailList.length > 1 ? 's' : ''}...`,
             'Please keep this window open',
             'spinner'
         );
@@ -956,7 +1037,7 @@ function persistInvite(token, email, courseIds, message) {
         for (let i = 0; i < emailList.length; i++) {
             const email = emailList[i];
             const { token, link: inviteLink } = buildInviteLink(courseIds, email);
-            setProgressHead(`Sending ${i + 1} of ${emailList.length}…`, 'Please keep this window open', 'spinner');
+            setProgressHead(`Sending ${i + 1} of ${emailList.length}...`, 'Please keep this window open', 'spinner');
             setItemStatus(email, 'sending');
             await persistInvite(token, email, courseIds, message);
 
@@ -972,7 +1053,7 @@ function persistInvite(token, email, courseIds, message) {
                         courses:          courseNames.length
                                             ? courseNames.join(', ')
                                             : 'your enrolled courses',
-                        personal_message: message || "You've been invited to join Talent Flow.",
+                        personal_message: message || 'You have been invited to join Talent Flow.',
                         invite_link:      inviteLink,
                     });
                 }
@@ -988,9 +1069,9 @@ function persistInvite(token, email, courseIds, message) {
         isSending = false;
         if (failCount === 0) {
             setProgressHead(
-                sentCount === 1 ? 'Invite sent!' : `${sentCount} invites sent!`,
+                sentCount === 1 ? 'Invite sent' : `${sentCount} invites sent`,
                 isDemo
-                    ? 'Demo mode — add your EmailJS credentials to send real emails.'
+                    ? 'Demo mode: add your EmailJS credentials to send real emails.'
                     : 'Students will receive their invitation shortly.',
                 'check'
             );
@@ -1021,18 +1102,43 @@ function persistInvite(token, email, courseIds, message) {
     copyLinkBtn.addEventListener('click', () => {
         const link = document.getElementById('inviteLink').textContent;
         navigator.clipboard.writeText(link).catch(() => {});
-        copyBtnText.textContent = 'Copied!';
+        copyBtnText.textContent = 'Copied';
         copyLinkBtn.classList.add('copied');
         setTimeout(() => { copyBtnText.textContent = 'Copy'; copyLinkBtn.classList.remove('copied'); }, 2000);
     });
 })();
 
+/* ─── DATA LOADER ─────────────────────── */
+async function loadStudentsAndRender() {
+    hasLoadError = false;
+    renderLoadingSkeleton();
+
+    try {
+        const [courses, students] = await Promise.all([
+            TalentFlowData.getCourses(currentInstructorId),
+            TalentFlowData.getStudentsForInstructor(currentInstructorId),
+        ]);
+        COURSES = courses.map(c => ({ id: c.id, title: c.title }));
+        STUDENTS = students;
+    } catch (err) {
+        console.error('Loading students failed:', err);
+        hasLoadError = true;
+    }
+
+    renderStatCards();
+    populateCourseFilter();
+    render();
+}
+
 /* ─── INIT ────────────────────────────── */
 document.addEventListener('DOMContentLoaded', async () => {
+    renderLoadingSkeleton();
+
     const auth = await waitForTalentFlowAuth();
     if (!auth) {
-        emptyState.classList.add('visible');
-        emptyState.querySelector('p').textContent = "Couldn't connect — please refresh the page.";
+        hasLoadError = true;
+        renderStatCards();
+        render();
         return;
     }
 
@@ -1046,18 +1152,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!user) return;
     currentInstructorId = user.uid;
 
-    try {
-        const [courses, students] = await Promise.all([
-            TalentFlowData.getCourses(currentInstructorId),
-            TalentFlowData.getStudentsForInstructor(currentInstructorId),
-        ]);
-        COURSES = courses.map(c => ({ id: c.id, title: c.title }));
-        STUDENTS = students;
-    } catch (err) {
-        console.error('Loading students failed:', err);
-    }
-
-    renderStatCards();
-    populateCourseFilter();
-    render();
-})
+    await loadStudentsAndRender();
+});
