@@ -452,6 +452,10 @@ nav::after {
 }
 
 @media (min-width: 769px) {
+    .sidebar-overlay {
+        display: none !important;
+    }
+
     .sidebar-link::after {
         content: attr(data-tip);
         position: absolute;
@@ -1559,14 +1563,28 @@ nav::after {
         align-items: stretch !important;
         padding-top: 0 !important;
         gap: var(--spacing-50) !important;
+        overflow-y: auto !important;
+        visibility: hidden;
+        pointer-events: none;
         transform: translateX(-100%) !important;
-        transition: transform 500ms var(--ease-smooth) !important;
+        transition: transform 500ms var(--ease-smooth), visibility 0s linear 500ms !important;
         z-index: 250 !important;
     }
 
     .sidebar.mobile-open {
+        visibility: visible;
+        pointer-events: auto;
         transform: translateX(0) !important;
+        transition: transform 500ms var(--ease-smooth), visibility 0s linear 0s !important;
         box-shadow: var(--shadow-elev) !important;
+    }
+
+    .sidebar-overlay {
+        z-index: 240 !important;
+    }
+
+    .sidebar-overlay.open {
+        display: block !important;
     }
 
     .sidebar-header {
@@ -1612,7 +1630,9 @@ nav::after {
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
+        transition: background 300ms var(--ease-smooth);
     }
+    .sb-close-btn:hover { background: var(--core-primary-700); }
     .sb-close-btn svg { width: 20px; height: 20px; }
 
     .sb-section {
