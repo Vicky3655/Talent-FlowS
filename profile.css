@@ -160,25 +160,9 @@ body {
     gap: var(--spacing-100);
 }
 
-.topbar .avatar img {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-full);
-    object-fit: cover;
-    border: 2px solid var(--border-action-primary);
-    background-color: var(--surface-info-subtle);
-    display: block;
-}
-
+.topbar .avatar,
 .role-badge {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 600;
-    padding: var(--spacing-50) var(--spacing-100);
-    border-radius: var(--radius-full);
-    background-color: var(--surface-info-subtle);
-    border: 1px solid var(--core-primary-200);
-    color: var(--text-info);
+    display: none !important;
 }
 
 .btn-link {
@@ -673,6 +657,10 @@ form textarea::placeholder {
     margin-top: var(--spacing-200);
 }
 
+.form-row > div {
+    min-width: 0;
+}
+
 .form-row > div label {
     margin-top: 0;
 }
@@ -684,7 +672,7 @@ form textarea::placeholder {
     margin-top: var(--spacing-50);
 }
 
-/* ── Responsive ──────────────────────────────────────────── */
+/* ── Responsive (Tablet / Small Desktop) ────────────────── */
 @media (max-width: 640px) {
     .topbar {
         padding: 0 var(--spacing-200);
@@ -696,6 +684,7 @@ form textarea::placeholder {
 
     .profile-shell {
         padding: var(--spacing-300) var(--spacing-200) var(--spacing-600);
+        min-height: calc(100vh - 56px);
     }
 
     .form-card {
@@ -740,5 +729,205 @@ form textarea::placeholder {
     .btn-secondary {
         width: 100%;
         min-height: 44px;
+    }
+}
+
+/* ── Android Galaxy A55 Display (360px–412px CSS viewport) ─ */
+@media (max-width: 480px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .topbar {
+        padding: 0 var(--spacing-200);
+        height: 56px;
+    }
+
+    .brand {
+        gap: var(--spacing-75);
+        font-size: 16px;
+        line-height: 24px;
+        flex-shrink: 0;
+    }
+
+    .topbar-actions {
+        margin-left: auto;
+        justify-content: flex-end;
+    }
+
+    .btn-link {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: var(--spacing-75) var(--spacing-100);
+        white-space: nowrap;
+    }
+
+    .profile-shell {
+        width: 100%;
+        padding: var(--spacing-200) var(--spacing-200) var(--spacing-500);
+    }
+
+    .skeleton-card .skel-banner {
+        height: 72px;
+    }
+
+    .skel-avatar {
+        width: 84px;
+        height: 84px;
+        margin: -42px auto 0;
+    }
+
+    .skel-meta-row {
+        flex-direction: column;
+        align-items: center;
+        gap: var(--spacing-100);
+        padding-top: var(--spacing-200);
+    }
+
+    .profile-error {
+        padding: var(--spacing-400) var(--spacing-200);
+        border-radius: var(--radius-16);
+    }
+
+    .profile-card-main {
+        padding: 0 var(--spacing-200) var(--spacing-300);
+    }
+
+    .profile-name {
+        font-size: 20px;
+        line-height: 28px;
+        margin-top: var(--spacing-100);
+        overflow-wrap: anywhere;
+    }
+
+    .profile-title {
+        overflow-wrap: anywhere;
+    }
+
+    .profile-bio {
+        margin-top: var(--spacing-100);
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .profile-meta-grid {
+        width: 100%;
+        margin-top: var(--spacing-200);
+        padding-top: var(--spacing-200);
+        gap: var(--spacing-100);
+        align-items: stretch;
+    }
+
+    .meta-item {
+        width: 100%;
+        text-align: center;
+    }
+
+    .meta-value {
+        display: block;
+        font-size: 14px;
+        line-height: 20px;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .profile-tags {
+        margin-top: var(--spacing-200);
+        gap: var(--spacing-50);
+    }
+
+    .tag-chip,
+    .profile-tag {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .profile-section {
+        margin-top: var(--spacing-200);
+        padding-top: var(--spacing-200);
+    }
+
+    .profile-section p {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .profile-links {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: var(--spacing-75);
+        width: 100%;
+        margin-top: var(--spacing-200);
+    }
+
+    .profile-links a,
+    .profile-link {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+        padding: var(--spacing-75) var(--spacing-100);
+    }
+
+    .profile-actions {
+        width: 100%;
+        margin-top: var(--spacing-300);
+    }
+
+    .btn-primary,
+    .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .profile-continue {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        margin-top: var(--spacing-100);
+    }
+
+    .form-card {
+        padding: var(--spacing-200);
+    }
+
+    .form-card h1 {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .form-sub {
+        margin-bottom: var(--spacing-300);
+    }
+
+    .avatar-field {
+        margin-bottom: var(--spacing-300);
+    }
+
+    .avatar-upload-btn {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    form input,
+    form textarea,
+    form select {
+        font-size: 16px;
+        line-height: 22px;
+        min-height: 44px;
+    }
+
+    .btn-primary.full {
+        min-height: 48px;
+        margin-top: var(--spacing-300);
     }
 }
