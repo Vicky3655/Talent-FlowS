@@ -56,6 +56,8 @@ async function fetchCoursesAndRender() {
 // ═══════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', async () => {
     renderSkeletonGrid();
+    initMobileMenu();
+
     const user = await TalentFlowAuth.requireAuth();
     currentInstructorId = user.uid;
 
@@ -64,7 +66,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     initSort();
     initModal();
     initDrawer();
-    initMobileMenu();
 
     await fetchCoursesAndRender();
 });
@@ -636,15 +637,98 @@ function showToast(title, msg, type = 'success') {
 }
 
 // ═══════════════════════════════════════════
-//  MOBILE MENU
+//  MOBILE MENU (<= 768px only)
 // ═══════════════════════════════════════════
 function initMobileMenu() {
-    const hamburger = document.getElementById('hamburger-btn');
-    const overlay = document.getElementById('sidebar-overlay');
+    let hamburger = document.getElementById('hamburger-btn');
+    let overlay = document.getElementById('sidebar-overlay');
+    let closeBtn = document.getElementById('sb-close-btn');
     const sidebar = document.getElementById('sidebar');
-    if (!hamburger) return;
-    hamburger.addEventListener('click', () => { sidebar.classList.add('mobile-open'); document.body.style.overflow = 'hidden'; });
-    overlay.addEventListener('click', () => { sidebar.classList.remove('mobile-open'); document.body.style.overflow = ''; });
+    if (!hamburger || !sidebar) return;
+
+    const hbClone = hamburger.cloneNode(true);
+    hamburger.replaceWith(hbClone);
+    hamburger = hbClone;
+
+    if (closeBtn) {
+        const closeClone = closeBtn.cloneNode(true);
+        closeBtn.replaceWith(closeClone);
+        closeBtn = closeClone;
+    }
+
+    if (overlay) {
+        const overlayClone = overlay.cloneNode(true);
+        overlay.replaceWith(overlayClone);
+        overlay = overlayClone;
+    }
+
+    const mobileMq = window.matchMedia('(max-width: 768px)');
+
+    function setMenuState(open, restoreFocus = false) {
+        const shouldOpen = Boolean(open && mobileMq.matches);
+        sidebar.classList.toggle('mobile-open', shouldOpen);
+        if (overlay) overlay.classList.toggle('open', shouldOpen);
+        hamburger.classList.toggle('open', shouldOpen);
+        hamburger.setAttribute('aria-expanded', String(shouldOpen));
+        hamburger.setAttribute('aria-label', shouldOpen ? 'Close navigation menu' : 'Open navigation menu');
+        document.body.style.overflow = shouldOpen ? 'hidden' : '';
+
+        if (shouldOpen) {
+            const notifPanel = document.getElementById('notif-panel');
+            const notifBackdrop = document.getElementById('notif-backdrop');
+            if (notifPanel) notifPanel.classList.remove('open');
+            if (notifBackdrop) notifBackdrop.classList.remove('open');
+        } else if (restoreFocus && mobileMq.matches) {
+            hamburger.focus();
+        }
+    }
+
+    hamburger.addEventListener('click', (e) => {
+        e.stopImmediatePropagation();
+        if (!mobileMq.matches) return;
+        const isOpen = sidebar.classList.contains('mobile-open');
+        setMenuState(!isOpen, isOpen);
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+            e.stopImmediatePropagation();
+            setMenuState(false, true);
+        });
+    }
+
+    if (overlay) {
+        overlay.addEventListener('click', (e) => {
+            e.stopImmediatePropagation();
+            setMenuState(false, true);
+        });
+    }
+
+    sidebar.querySelectorAll('.sidebar-link').forEach(link => {
+        link.addEventListener('click', () => {
+            if (mobileMq.matches && sidebar.classList.contains('mobile-open')) {
+                setMenuState(false);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && sidebar.classList.contains('mobile-open')) {
+            setMenuState(false, true);
+        }
+    });
+
+    const handleViewportChange = (e) => {
+        if (!e.matches && sidebar.classList.contains('mobile-open')) {
+            setMenuState(false);
+        }
+    };
+
+    if (mobileMq.addEventListener) {
+        mobileMq.addEventListener('change', handleViewportChange);
+    } else if (mobileMq.addListener) {
+        mobileMq.addListener(handleViewportChange);
+    }
 }
 
 // ═══════════════════════════════════════════
