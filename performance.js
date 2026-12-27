@@ -314,7 +314,11 @@ function renderTrendChart() {
             </div>`).join('');
     }
 
-    const padL = 30, padR = 20, padT = 14, padB = 28;
+    const isMobile = window.innerWidth <= 768;
+    const padL = isMobile ? 20 : 30;
+    const padR = isMobile ? 20 : 20;
+    const padT = 14;
+    const padB = isMobile ? 34 : 28;
     const cW = W - padL - padR, cH = H - padT - padB;
 
     ctx.clearRect(0, 0, W, H);
