@@ -1,30 +1,24 @@
 /* ============================================================
-   TALENT FLOW  |  notifications-store.js  (Supabase)
+   TALENT FLOW  |  student-notifications-store.js  (Supabase)
    ------------------------------------------------------------
-   Backend for the instructor "Student Activity" notification
-   bell and the red unread dots on the Courses / Assignments /
-   Students sidebar icons.
+   The student-side mirror of notifications-store.js. That file
+   carries "a student did something" to the instructor; this one
+   carries "your instructor did something" to the student:
 
-   Reuses the Supabase client auth.js already created, via
-   window.TalentFlowAuth.supabase — same pattern as data-store.js.
-   Every call resolves the client lazily (instead of caching it
-   at the top of the file) so this still works no matter what
-   order auth.js and this script finish loading in.
+     - a Google Meet the instructor scheduled   (meeting_scheduled)
+     - being added to a course by the instructor (enrolled_by_instructor)
 
-   Producers (student-side pages — Project2/courses.js when a
-   student enrolls or opens a course's materials, and
-   Project2/assignment.js when a student submits) call the
-   notify*() helpers below.
+   It is deliberately READ-ONLY. Rows in student_notifications are
+   created on the server — the schedule_meeting() and
+   enroll_students_by_instructor() functions in
+   notification-triggers-and-rpcs.sql decide who is notified — so
+   there is nothing here a browser could call to forge or spam an
+   alert. A student can only read their own rows and mark them read
+   (enforced by row-level security, not by trusting this file).
 
-   Consumers (instructor-side pages, see notifications-ui.js)
-   call getRecent / getForCourse / getUnreadSummary / markAllRead
-   / markCategoryRead, and can subscribeToInstructor() for
-   realtime updates so the bell and dots update live without a
-   page refresh.
-
-   Run notifications-schema.sql once in the Supabase SQL editor
-   before any of this will work — that's what creates the table,
-   its indexes, and its Row Level Security policies.
+   Reuses the Supabase client auth.js already created via
+   window.TalentFlowAuth.supabase, resolved lazily on every call so
+   script load order doesn't matter.
    ============================================================ */
 (function () {
     'use strict';
@@ -36,207 +30,89 @@
     function mapRow(r) {
         return {
             id: r.id,
-            instructorId: r.instructor_id,
             studentId: r.student_id,
-            studentName: r.student_name || 'A student',
-            studentAvatar: r.student_avatar || '',
+            instructorId: r.instructor_id,
+            instructorName: r.instructor_name || 'Your instructor',
+            instructorAvatar: r.instructor_avatar || '',
             type: r.type,
-            categories: r.categories || [],
             courseId: r.course_id,
             courseTitle: r.course_title || '',
-            assignmentId: r.assignment_id,
-            assignmentTitle: r.assignment_title || '',
+            meetingId: r.meeting_id,
+            meetLink: r.meet_link || '',
+            scheduledAt: r.scheduled_at,
+            durationMinutes: r.duration_minutes,
             message: r.message,
             read: r.read,
             createdAt: r.created_at,
         };
     }
 
-    /* ── Who is the student making this call? ──────────────────
-       Prefers the fuller profile profile.js/settings.js already
-       cache in localStorage (real name + real avatar); falls back
-       to the basic Supabase auth user object so a notification is
-       never silently skipped just because the profile bridge is
-       empty (e.g. right after registering, before student-profile
-       .html has ever been saved). ───────────────────────────── */
-    function resolveStudentIdentity() {
-        let bridge = {};
-        try {
-            const raw = localStorage.getItem('tf_student_profile');
-            bridge = raw ? JSON.parse(raw) : {};
-        } catch (err) {
-            bridge = {};
-        }
-        const user = window.TalentFlowUser || {};
-        const email = user.email || '';
-        return {
-            id: user.uid || null,
-            name: bridge.fullName || user.displayName || (email ? email.split('@')[0] : 'A student'),
-            avatar: bridge.avatar || user.photoURL || '',
-        };
-    }
-
-    async function createNotification(patch) {
+    async function getMyNotifications(studentId, limit = 30) {
         const supabase = getSupabase();
-        if (!supabase || !patch || !patch.instructorId || !patch.message) return null;
-
-        const row = {
-            instructor_id: patch.instructorId,
-            student_id: patch.studentId || null,
-            student_name: patch.studentName || null,
-            student_avatar: patch.studentAvatar || null,
-            type: patch.type,
-            categories: patch.categories || [],
-            course_id: patch.courseId || null,
-            course_title: patch.courseTitle || null,
-            assignment_id: patch.assignmentId || null,
-            assignment_title: patch.assignmentTitle || null,
-            message: patch.message,
-        };
-
-        try {
-            const { data, error } = await supabase
-                .from('notifications')
-                .insert(row)
-                .select('*')
-                .maybeSingle();
-            if (error) throw error;
-            return data ? mapRow(data) : null;
-        } catch (err) {
-            // A notification failing to save should never block the
-            // student's actual action (enrolling, submitting, etc.) —
-            // just log it and move on.
-            console.error('Could not create notification:', err);
-            return null;
-        }
-    }
-
-    function notifyEnrollment({ instructorId, studentId, studentName, studentAvatar, courseId, courseTitle }) {
-        return createNotification({
-            instructorId, studentId, studentName, studentAvatar, courseId, courseTitle,
-            type: 'enrollment',
-            categories: ['course', 'student'],
-            message: `${studentName || 'A student'} enrolled in ${courseTitle || 'your course'}`,
-        });
-    }
-
-    function notifyMaterialAccess({ instructorId, studentId, studentName, studentAvatar, courseId, courseTitle }) {
-        return createNotification({
-            instructorId, studentId, studentName, studentAvatar, courseId, courseTitle,
-            type: 'material_view',
-            categories: ['course'],
-            message: `${studentName || 'A student'} opened the materials for ${courseTitle || 'your course'}`,
-        });
-    }
-
-    function notifySubmission({ instructorId, studentId, studentName, studentAvatar, courseId, courseTitle, assignmentId, assignmentTitle }) {
-        return createNotification({
-            instructorId, studentId, studentName, studentAvatar, courseId, courseTitle, assignmentId, assignmentTitle,
-            type: 'submission',
-            categories: ['assignment'],
-            message: `${studentName || 'A student'} submitted "${assignmentTitle || 'an assignment'}"${courseTitle ? ` in ${courseTitle}` : ''}`,
-        });
-    }
-
-    async function getRecent(instructorId, limit = 30) {
-        const supabase = getSupabase();
-        if (!supabase || !instructorId) return [];
+        if (!supabase || !studentId) return [];
         const { data, error } = await supabase
-            .from('notifications')
+            .from('student_notifications')
             .select('*')
-            .eq('instructor_id', instructorId)
+            .eq('student_id', studentId)
             .order('created_at', { ascending: false })
             .limit(limit);
         if (error) { console.error('Loading notifications failed:', error); return []; }
         return (data || []).map(mapRow);
     }
 
-    async function getForCourse(instructorId, courseId, limit = 20) {
+    // Exact count (not "how many of the latest 30 are unread"), so the
+    // badge is right even if someone has a big backlog.
+    async function getMyUnreadCount(studentId) {
         const supabase = getSupabase();
-        if (!supabase || !instructorId || !courseId) return [];
-        const { data, error } = await supabase
-            .from('notifications')
-            .select('*')
-            .eq('instructor_id', instructorId)
-            .eq('course_id', courseId)
-            .order('created_at', { ascending: false })
-            .limit(limit);
-        if (error) { console.error('Loading course activity failed:', error); return []; }
-        return (data || []).map(mapRow);
-    }
-
-    async function getUnreadSummary(instructorId) {
-        const empty = { total: 0, course: 0, assignment: 0, student: 0 };
-        const supabase = getSupabase();
-        if (!supabase || !instructorId) return empty;
-
-        const { data, error } = await supabase
-            .from('notifications')
-            .select('categories')
-            .eq('instructor_id', instructorId)
+        if (!supabase || !studentId) return 0;
+        const { count, error } = await supabase
+            .from('student_notifications')
+            .select('id', { count: 'exact', head: true })
+            .eq('student_id', studentId)
             .eq('read', false);
-        if (error) { console.error('Loading unread notification summary failed:', error); return empty; }
-
-        const summary = { ...empty };
-        (data || []).forEach((row) => {
-            summary.total++;
-            (row.categories || []).forEach((c) => {
-                if (summary[c] !== undefined) summary[c]++;
-            });
-        });
-        return summary;
+        if (error) { console.error('Loading unread count failed:', error); return 0; }
+        return count || 0;
     }
 
-    async function markAllRead(instructorId) {
+    async function markAllRead(studentId) {
         const supabase = getSupabase();
-        if (!supabase || !instructorId) return;
+        if (!supabase || !studentId) return;
         const { error } = await supabase
-            .from('notifications')
+            .from('student_notifications')
             .update({ read: true })
-            .eq('instructor_id', instructorId)
+            .eq('student_id', studentId)
             .eq('read', false);
-        if (error) console.error('Marking all notifications read failed:', error);
+        if (error) console.error('Marking notifications read failed:', error);
     }
 
-    async function markCategoryRead(instructorId, category) {
+    // Opens a WebSocket channel (Supabase Realtime) that fires onInsert the
+    // instant a notification row for this student lands. onStatus receives
+    // the connection state ('SUBSCRIBED', 'CHANNEL_ERROR', 'TIMED_OUT',
+    // 'CLOSED') so student-notifications-ui.js can fall back to polling
+    // whenever the socket isn't healthy.
+    function subscribe(studentId, onInsert, onStatus) {
         const supabase = getSupabase();
-        if (!supabase || !instructorId || !category) return;
-        const { error } = await supabase
-            .from('notifications')
-            .update({ read: true })
-            .eq('instructor_id', instructorId)
-            .eq('read', false)
-            .contains('categories', [category]);
-        if (error) console.error(`Marking "${category}" notifications read failed:`, error);
-    }
-
-    function subscribeToInstructor(instructorId, onInsert) {
-        const supabase = getSupabase();
-        if (!supabase || !instructorId || typeof onInsert !== 'function') return () => {};
+        if (!supabase || !studentId || typeof onInsert !== 'function') return () => {};
 
         const channel = supabase
-            .channel(`notifications-${instructorId}`)
+            .channel(`student-notifications-${studentId}`)
             .on('postgres_changes', {
                 event: 'INSERT',
                 schema: 'public',
-                table: 'notifications',
-                filter: `instructor_id=eq.${instructorId}`,
+                table: 'student_notifications',
+                filter: `student_id=eq.${studentId}`,
             }, (payload) => onInsert(mapRow(payload.new)))
-            .subscribe();
+            .subscribe((status) => {
+                if (typeof onStatus === 'function') onStatus(status);
+            });
 
         return () => supabase.removeChannel(channel);
     }
 
-    window.TalentFlowNotifications = {
-        resolveStudentIdentity,
-        notifyEnrollment,
-        notifyMaterialAccess,
-        notifySubmission,
-        getRecent,
-        getForCourse,
-        getUnreadSummary,
+    window.TalentFlowStudentNotifications = {
+        getMyNotifications,
+        getMyUnreadCount,
         markAllRead,
-        markCategoryRead,
-        subscribeToInstructor,
+        subscribe,
     };
 })();
