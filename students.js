@@ -3,7 +3,7 @@ let STUDENTS = [];
 let COURSES = [];
 let currentInstructorId = null;
 let currentInstructorName = 'CHIME VICTOR CHINAGOROM';
-let currentInstructorEmail = 'victrends365@gmail.com';
+let currentInstructorEmail = 'chimevictor365@gmail.com';
 let hasLoadError = false;
 
 /* ─── MEET ICON SVG ───────────────────── */
@@ -699,8 +699,8 @@ gridWrap.addEventListener('click', handleStudentActionClick);
 
 /* ─── EMAILJS + INVITE LINK CONFIG ─────── */
 const EJS_KEY      = 'YRtV6OjHqgCt9kEUR';
-const EJS_SERVICE  = 'service_f4dl4md';
-const EJS_TEMPLATE = 'template_t02zlfa';
+const EJS_SERVICE  = 'service_r0319pe';
+const EJS_TEMPLATE = 'template_ynpr1m8';
 
 // Optional: set to your live domain (e.g. 'https://your-site.netlify.app/') when testing from localhost
 const PUBLIC_APP_URL = '';
@@ -927,7 +927,10 @@ async function persistInvite(token, email, courseIds, message) {
         if (e.key === 'Backspace' && !emailTyping.value && chips.length) removeChip(chips[chips.length - 1]);
     });
     emailTyping.addEventListener('paste', () => {
-        setTimeout(() => { emailTyping.value.split(/[\s,;]+/).forEach(addChip); emailTyping.value = ''; }, 0);
+        setTimeout(() => {
+            emailTyping.value.split(/[\s,;]+/).forEach(addChip);
+            emailTyping.value = '';
+        }, 0);
     });
     emailTyping.addEventListener('input', updateSendBtn);
     chipInput.addEventListener('click', () => emailTyping.focus());
@@ -1062,8 +1065,9 @@ async function persistInvite(token, email, courseIds, message) {
 
         if (isDemo) {
             demoNotice.classList.remove('hidden');
-        } else if (window.emailjs) {
-            emailjs.init({ publicKey: EJS_KEY });
+        } else {
+            demoNotice.classList.add('hidden');
+            if (window.emailjs) emailjs.init({ publicKey: EJS_KEY });
         }
 
         let sentCount = 0, failCount = 0, lastErrorMsg = '';
@@ -1082,17 +1086,20 @@ async function persistInvite(token, email, courseIds, message) {
                     await sleep(800 + Math.random() * 600);
                 } else {
                     if (!window.emailjs) throw new Error('EmailJS failed to load.');
-                    await emailjs.send(EJS_SERVICE, EJS_TEMPLATE, {
+                    const res = await emailjs.send(EJS_SERVICE, EJS_TEMPLATE, {
                         to_name:          email.split('@')[0],
                         to_email:         email,
+                        email:            email,
                         from_name:        currentInstructorName,
                         reply_to:         currentInstructorEmail,
                         courses:          courseNames.length
                                             ? courseNames.join(', ')
                                             : 'your enrolled courses',
                         personal_message: message || 'You have been invited to join Talent Flow.',
+                        message:          message || 'You have been invited to join Talent Flow.',
                         invite_link:      inviteLink,
                     });
+                    console.log('EmailJS sent:', email, res);
                 }
                 setItemStatus(email, 'sent');
                 sentCount++;
@@ -1196,3 +1203,4 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await loadStudentsAndRender();
 });
+
