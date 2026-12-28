@@ -2,6 +2,8 @@
 let STUDENTS = [];
 let COURSES = [];
 let currentInstructorId = null;
+let currentInstructorName = 'CHIME VICTOR CHINAGOROM';
+let currentInstructorEmail = 'victrends365@gmail.com';
 let hasLoadError = false;
 
 /* ─── MEET ICON SVG ───────────────────── */
@@ -695,13 +697,17 @@ function handleStudentActionClick(e) {
 tableBody.addEventListener('click', handleStudentActionClick);
 gridWrap.addEventListener('click', handleStudentActionClick);
 
+/* ─── EMAILJS + INVITE LINK CONFIG ─────── */
 const EJS_KEY      = 'YRtV6OjHqgCt9kEUR';
 const EJS_SERVICE  = 'service_f4dl4md';
 const EJS_TEMPLATE = 'template_t02zlfa';
-const SENDER_NAME  = 'CHIME VICTOR CHINAGOROM';
-const SENDER_EMAIL = 'victrends365@gmail.com';
 
-const BASE_LINK = new URL('register.html', window.location.href).href;
+// Optional: set to your live domain (e.g. 'https://your-site.netlify.app/') when testing from localhost
+const PUBLIC_APP_URL = '';
+
+const BASE_LINK = PUBLIC_APP_URL
+    ? new URL('register.html', PUBLIC_APP_URL).href
+    : new URL('register.html', window.location.href).href;
 
 function buildInviteLink(courseIds, email) {
     const token  = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -712,11 +718,21 @@ function buildInviteLink(courseIds, email) {
     return { token, link: `${BASE_LINK}?${params.toString()}` };
 }
 
-function persistInvite(token, email, courseIds, message) {
-    if (!window.TalentFlowInvites) return;
-    TalentFlowInvites.createInvite({
-        token, instructorId: currentInstructorId, email, courseIds, message,
-    }).catch(err => console.error('[invite] not persisted to Supabase:', err));
+async function persistInvite(token, email, courseIds, message) {
+    if (!window.TalentFlowInvites) return true;
+    try {
+        await TalentFlowInvites.createInvite({
+            token,
+            instructorId: currentInstructorId,
+            email,
+            courseIds,
+            message,
+        });
+        return true;
+    } catch (err) {
+        console.error('[invite] not persisted to Supabase:', err);
+        return false;
+    }
 }
 
 /* ─── INVITE MODAL ────────────────────── */
@@ -743,6 +759,7 @@ function persistInvite(token, email, courseIds, message) {
     const emailTyping    = document.getElementById('emailTypingInput');
     const emailChecks    = document.getElementById('emailCourseChecks');
     const linkChecks     = document.getElementById('linkCourseChecks');
+    const inviteLinkEl   = document.getElementById('inviteLink');
     const copyLinkBtn    = document.getElementById('copyLinkBtn');
     const copyBtnText    = document.getElementById('copyBtnText');
     const footerWrap     = document.getElementById('modalFooterWrap');
@@ -754,6 +771,8 @@ function persistInvite(token, email, courseIds, message) {
     let activeTab           = 'email';
     let emailCourseSelected = [];
     let linkCourseSelected  = [];
+    let currentShareInvite  = null;
+    let shareInviteSaved    = false;
     let isSending           = false;
 
     function openModal() {
@@ -777,6 +796,15 @@ function persistInvite(token, email, courseIds, message) {
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
     });
+
+    function refreshShareLinkPreview() {
+        const courseIds = linkCourseSelected.map(i => COURSES[i]?.id).filter(Boolean);
+        currentShareInvite = buildInviteLink(courseIds);
+        shareInviteSaved = false;
+        inviteLinkEl.textContent = currentShareInvite.link;
+        copyBtnText.textContent = 'Copy';
+        copyLinkBtn.classList.remove('copied');
+    }
 
     function resetModal() {
         chips = []; activeTab = 'email';
@@ -803,10 +831,8 @@ function persistInvite(token, email, courseIds, message) {
         demoNotice.classList.add('hidden');
 
         buildCourseChecks(emailChecks, emailCourseSelected);
-        buildCourseChecks(linkChecks,  linkCourseSelected);
-        document.getElementById('inviteLink').textContent = buildInviteLink([]).link;
-        copyBtnText.textContent = 'Copy';
-        copyLinkBtn.classList.remove('copied');
+        buildCourseChecks(linkChecks,  linkCourseSelected, refreshShareLinkPreview);
+        refreshShareLinkPreview();
         switchTab('email');
         updateSendBtn();
     }
@@ -831,14 +857,15 @@ function persistInvite(token, email, courseIds, message) {
 
     function addChip(raw) {
         const email = normalizeEmail(raw);
-        if (!email) return;
-        if (!isValidEmail(email)) { shakeChipInput(); return; }
-        if (chips.includes(email)) { emailTyping.value = ''; return; }
+        if (!email) return false;
+        if (!isValidEmail(email)) { shakeChipInput(); return false; }
+        if (chips.includes(email)) { emailTyping.value = ''; return true; }
         chips.push(email);
         renderChips();
         emailTyping.value = '';
         chipInput.classList.remove('empty');
         updateSendBtn();
+        return true;
     }
 
     function getDraftEmails() {
@@ -850,10 +877,16 @@ function persistInvite(token, email, courseIds, message) {
 
     function commitDraftEmails() {
         const draftEmails = getDraftEmails();
-        if (!draftEmails.length) return 0;
+        if (!draftEmails.length) return true;
+        const invalid = draftEmails.filter(e => !isValidEmail(e));
+        if (invalid.length) {
+            shakeChipInput();
+            showToast(`Invalid email address: ${invalid[0]}`);
+            return false;
+        }
         emailTyping.value = '';
         draftEmails.forEach(addChip);
-        return draftEmails.length;
+        return true;
     }
 
     function removeChip(email) {
@@ -899,7 +932,7 @@ function persistInvite(token, email, courseIds, message) {
     emailTyping.addEventListener('input', updateSendBtn);
     chipInput.addEventListener('click', () => emailTyping.focus());
 
-    function buildCourseChecks(container, selectedArr) {
+    function buildCourseChecks(container, selectedArr, onChange) {
         if (!COURSES.length) {
             container.innerHTML = `<p style="grid-column:1/-1;font-size:12px;color:var(--text-tertiary);padding:4px 0">You do not have any courses yet.</p>`;
             return;
@@ -916,7 +949,8 @@ function persistInvite(token, email, courseIds, message) {
             </label>`).join('');
 
         container.querySelectorAll('.course-check-item').forEach(item => {
-            item.addEventListener('click', () => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
                 const idx = +item.dataset.idx;
                 item.classList.toggle('checked');
                 item.querySelector('input').checked = item.classList.contains('checked');
@@ -926,6 +960,7 @@ function persistInvite(token, email, courseIds, message) {
                     const pos = selectedArr.indexOf(idx);
                     if (pos > -1) selectedArr.splice(pos, 1);
                 }
+                if (onChange) onChange();
             });
         });
     }
@@ -960,7 +995,7 @@ function persistInvite(token, email, courseIds, message) {
             </div>`).join('');
     }
 
-    function setItemStatus(email, status) {
+    function setItemStatus(email, status, errLabel = 'Failed') {
         const rows = progressList.querySelectorAll('.pi-row');
         const row = Array.from(rows).find(r => r.dataset.email === email);
         if (!row) return;
@@ -982,7 +1017,7 @@ function persistInvite(token, email, courseIds, message) {
             spinner.style.display = 'none';
             svg.style.display = '';
             svg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" fill="none" stroke="var(--icon-error)" stroke-width="1.75"/>`;
-            badge.textContent = 'Failed';
+            badge.textContent = errLabel;
         }
     }
 
@@ -1003,7 +1038,7 @@ function persistInvite(token, email, courseIds, message) {
     }
 
     async function doSendEmails() {
-        commitDraftEmails();
+        if (!commitDraftEmails()) return;
         if (chips.length === 0) return;
 
         isSending = true;
@@ -1025,27 +1060,33 @@ function persistInvite(token, email, courseIds, message) {
             'spinner'
         );
 
-        if (isDemo) demoNotice.classList.remove('hidden');
-        else if (window.emailjs) emailjs.init({ publicKey: EJS_KEY });
+        if (isDemo) {
+            demoNotice.classList.remove('hidden');
+        } else if (window.emailjs) {
+            emailjs.init({ publicKey: EJS_KEY });
+        }
 
-        let sentCount = 0, failCount = 0;
+        let sentCount = 0, failCount = 0, lastErrorMsg = '';
 
         for (let i = 0; i < emailList.length; i++) {
             const email = emailList[i];
             const { token, link: inviteLink } = buildInviteLink(courseIds, email);
             setProgressHead(`Sending ${i + 1} of ${emailList.length}...`, 'Please keep this window open', 'spinner');
             setItemStatus(email, 'sending');
-            await persistInvite(token, email, courseIds, message);
 
             try {
+                const saved = await persistInvite(token, email, courseIds, message);
+                if (!saved) throw new Error('Could not save invite record.');
+
                 if (isDemo) {
                     await sleep(800 + Math.random() * 600);
                 } else {
+                    if (!window.emailjs) throw new Error('EmailJS failed to load.');
                     await emailjs.send(EJS_SERVICE, EJS_TEMPLATE, {
                         to_name:          email.split('@')[0],
                         to_email:         email,
-                        from_name:        SENDER_NAME,
-                        reply_to:         SENDER_EMAIL,
+                        from_name:        currentInstructorName,
+                        reply_to:         currentInstructorEmail,
                         courses:          courseNames.length
                                             ? courseNames.join(', ')
                                             : 'your enrolled courses',
@@ -1056,8 +1097,9 @@ function persistInvite(token, email, courseIds, message) {
                 setItemStatus(email, 'sent');
                 sentCount++;
             } catch (err) {
-                console.error('EmailJS error for', email, err);
-                setItemStatus(email, 'failed');
+                lastErrorMsg = err?.text || err?.message || 'Delivery failed';
+                console.error('Invite error for', email, err);
+                setItemStatus(email, 'failed', 'Failed');
                 failCount++;
             }
         }
@@ -1068,13 +1110,13 @@ function persistInvite(token, email, courseIds, message) {
                 sentCount === 1 ? 'Invite sent' : `${sentCount} invites sent`,
                 isDemo
                     ? 'Demo mode: add your EmailJS credentials to send real emails.'
-                    : 'Students will receive their invitation shortly.',
+                    : 'Students will receive an email with their join link shortly.',
                 'check'
             );
         } else if (sentCount === 0) {
-            setProgressHead('Failed to send', 'Check your EmailJS credentials and try again.', 'error');
+            setProgressHead('Failed to send', lastErrorMsg || 'Check your EmailJS template and try again.', 'error');
         } else {
-            setProgressHead(`${sentCount} sent, ${failCount} failed`, 'Some invites could not be delivered.', 'check');
+            setProgressHead(`${sentCount} sent, ${failCount} failed`, lastErrorMsg || 'Some invites could not be delivered.', 'check');
         }
 
         footerWrap.style.display = '';
@@ -1086,18 +1128,20 @@ function persistInvite(token, email, courseIds, message) {
         if (activeTab === 'email') {
             await doSendEmails();
         } else {
+            refreshShareLinkPreview();
             const courseIds = linkCourseSelected.map(i => COURSES[i]?.id).filter(Boolean);
-            const { token, link } = buildInviteLink(courseIds);
-            persistInvite(token, null, courseIds, null);
-            document.getElementById('inviteLink').textContent = link;
-            copyBtnText.textContent = 'Copy';
-            copyLinkBtn.classList.remove('copied');
+            shareInviteSaved = await persistInvite(currentShareInvite.token, null, courseIds, null);
+            showToast(shareInviteSaved ? 'New invite link generated' : 'Link generated (could not save to database)');
         }
     });
 
-    copyLinkBtn.addEventListener('click', () => {
-        const link = document.getElementById('inviteLink').textContent;
-        navigator.clipboard.writeText(link).catch(() => {});
+    copyLinkBtn.addEventListener('click', async () => {
+        if (!currentShareInvite) refreshShareLinkPreview();
+        if (!shareInviteSaved) {
+            const courseIds = linkCourseSelected.map(i => COURSES[i]?.id).filter(Boolean);
+            shareInviteSaved = await persistInvite(currentShareInvite.token, null, courseIds, null);
+        }
+        navigator.clipboard.writeText(currentShareInvite.link).catch(() => {});
         copyBtnText.textContent = 'Copied';
         copyLinkBtn.classList.add('copied');
         setTimeout(() => { copyBtnText.textContent = 'Copy'; copyLinkBtn.classList.remove('copied'); }, 2000);
@@ -1146,7 +1190,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
     if (!user) return;
-    currentInstructorId = user.uid;
+    currentInstructorId    = user.uid;
+    currentInstructorName  = user.displayName || currentInstructorName;
+    currentInstructorEmail = user.email || currentInstructorEmail;
 
     await loadStudentsAndRender();
 });
