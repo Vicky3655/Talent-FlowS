@@ -176,6 +176,26 @@ function escapeHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
+function safeExternalUrl(url) {
+    if (!url) return '';
+    try {
+        const parsed = new URL(url);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
+function extractFileLabel(url) {
+    try {
+        const pathname = decodeURIComponent(new URL(url).pathname);
+        const rawName = pathname.split('/').pop() || '';
+        const clean = rawName.replace(/^\d{10,}_/, '');
+        if (pathname.includes('/assignment-submissions/') && clean) return `Open file: ${clean}`;
+    } catch { /* fallback below */ }
+    return url.replace(/^https?:\/\//, '');
+}
+
 function getStudent(id) {
     return enrolledStudents.find(s => s.id === id) || { id, name: 'Unknown Student', avatar: '' };
 }
@@ -495,6 +515,10 @@ function openGradeModal(id) {
         html += submittedStudents.map(sub => {
             const student = getStudent(sub.studentId);
             const isGraded = sub.score !== null;
+            const safeUrl = safeExternalUrl(sub.submissionLink);
+            const fileBtn = safeUrl
+                ? `<a class="sub-file-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">View file</a>`
+                : '';
             const scoreLabel = isGraded
                 ? `<span class="sub-grade-display graded">${sub.score}/${a.maxScore || 100}</span>`
                 : `<span class="sub-grade-display pending">Pending</span>`;
@@ -511,6 +535,7 @@ function openGradeModal(id) {
                     </div>
                 </div>
                 <div class="sub-row-end">
+                    ${fileBtn}
                     ${scoreLabel}
                     ${btn}
                 </div>
@@ -595,10 +620,15 @@ function openSingleGrade(aId, sId) {
     const contentEl = document.getElementById('sgSubmissionContent');
     const linkEl    = document.getElementById('sgSubmissionLink');
     const linkLabel = document.getElementById('sgSubmissionLinkLabel');
+    const mediaBox  = document.getElementById('sgMediaPreview');
+    const safeUrl   = safeExternalUrl(sub?.submissionLink);
 
     if (sub?.submissionText) {
         contentEl.textContent = sub.submissionText;
         contentEl.classList.remove('sp-empty');
+    } else if (safeUrl) {
+        contentEl.textContent = 'File / link submitted below (no additional note).';
+        contentEl.classList.add('sp-empty');
     } else if (sub) {
         contentEl.textContent = 'No written submission on file. This entry was added manually by the instructor.';
         contentEl.classList.add('sp-empty');
@@ -607,12 +637,30 @@ function openSingleGrade(aId, sId) {
         contentEl.classList.add('sp-empty');
     }
 
-    if (sub?.submissionLink) {
-        linkEl.href = sub.submissionLink;
-        linkLabel.textContent = sub.submissionLink.replace(/^https?:\/\//, '');
+    if (safeUrl) {
+        linkEl.href = safeUrl;
+        linkLabel.textContent = extractFileLabel(safeUrl);
         linkEl.hidden = false;
+
+        if (mediaBox) {
+            const lower = safeUrl.split('?')[0].toLowerCase();
+            if (/\.(png|jpe?g|gif|webp)$/.test(lower)) {
+                mediaBox.innerHTML = `<img class="sp-media-img" src="${escapeHtml(safeUrl)}" alt="Submitted image">`;
+                mediaBox.hidden = false;
+            } else if (/\.pdf$/.test(lower)) {
+                mediaBox.innerHTML = `<iframe class="sp-media-pdf" src="${escapeHtml(safeUrl)}" title="Submitted PDF"></iframe>`;
+                mediaBox.hidden = false;
+            } else {
+                mediaBox.innerHTML = '';
+                mediaBox.hidden = true;
+            }
+        }
     } else {
         linkEl.hidden = true;
+        if (mediaBox) {
+            mediaBox.innerHTML = '';
+            mediaBox.hidden = true;
+        }
     }
 
     updateScoreBar();
@@ -788,3 +836,6 @@ window.addManualSubmission  = addManualSubmission;
 /* ── INIT ────────────────────────────────────────────────── */
 
 init();
+
+
+
