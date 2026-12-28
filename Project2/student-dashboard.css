@@ -1,8 +1,3 @@
-/* ============================================================
-   TALENT FLOW — Student Dashboard (Light Theme Design System)
-   student-dashboard.css
-   ============================================================ */
-
 /* ══ RESET & BASE ══ */
 *, *::before, *::after {
     box-sizing: border-box;
@@ -1234,4 +1229,138 @@ nav::after {
 
 @media (max-width: 480px) {
     .quick-stats { grid-template-columns: 1fr; }
+}
+
+/* ══ GALAXY A55 PORTRAIT DISPLAY (360px – 412px CSS viewport) ══ */
+@media (max-width: 430px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .content {
+        margin-top: 0;
+        padding: calc(56px + var(--spacing-200)) var(--spacing-200) calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .welcome-banner {
+        gap: var(--spacing-100);
+    }
+
+    .wb-left {
+        min-width: 0;
+    }
+
+    .wb-name {
+        font-size: 20px;
+        line-height: 28px;
+        overflow-wrap: anywhere;
+    }
+
+    .wb-sub {
+        overflow-wrap: anywhere;
+    }
+
+    .wb-right {
+        gap: var(--spacing-100);
+    }
+
+    .wb-streak {
+        min-width: 0;
+        padding: var(--spacing-75) var(--spacing-100);
+    }
+
+    .dismiss-btn {
+        flex-shrink: 0;
+    }
+
+    .qs-card,
+    .qs-data,
+    .section-card,
+    .course-row,
+    .assign-item,
+    .dl-item {
+        min-width: 0;
+    }
+
+    .section-card {
+        overflow: hidden;
+    }
+
+    .sc-header {
+        padding: 0;
+        gap: var(--spacing-100);
+    }
+
+    .sc-header .tab-pills {
+        width: 100%;
+        display: flex;
+    }
+
+    .sc-header .tab-pill {
+        flex: 1;
+        text-align: center;
+        padding: var(--spacing-75) var(--spacing-50);
+    }
+
+    .cr-meta,
+    .dl-course {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ai-body {
+        min-width: 0;
+    }
+
+    .ai-title,
+    .ai-course {
+        overflow-wrap: anywhere;
+    }
+
+    .sidebar {
+        height: calc(64px + env(safe-area-inset-bottom, 0px));
+        padding: var(--spacing-50) var(--spacing-50) env(safe-area-inset-bottom, 0px);
+    }
+
+    .sidebar-link {
+        min-width: 0;
+        width: auto;
+        padding: 0 var(--spacing-25);
+    }
+
+    .sidebar-link::before {
+        font-size: 11px;
+        line-height: 14px;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .profile-popup {
+        max-width: calc(100vw - 32px);
+    }
+
+    .modal {
+        padding: var(--spacing-100);
+        align-items: flex-end;
+    }
+
+    .modal-content {
+        max-height: 85vh;
+        overflow-y: auto;
+        border-radius: var(--radius-24) var(--radius-24) var(--radius-16) var(--radius-16);
+    }
+
+    .modal-content h2 {
+        padding-right: var(--spacing-600);
+        overflow-wrap: anywhere;
+    }
+
+    .close-btn {
+        top: var(--spacing-200);
+        right: var(--spacing-200);
+    }
 }
