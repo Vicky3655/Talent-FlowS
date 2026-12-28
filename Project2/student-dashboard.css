@@ -1,17 +1,3 @@
-
-I reviewed `student-dashboard.css`, `student-dashboard.html`, and `student-dashboard.js` and fixed the following content alignment issues:
-
-1. **Top navbar vs. `.content` margin collapse**: Replaced `margin-top: var(--nav-h)` on `.content` with `padding-top` (`calc(var(--nav-h) + var(--spacing-400))` on desktop, `calc(56px + var(--spacing-200))` on mobile) so `body` doesn't collapse margins and push past `100vh` or slide under the fixed header.
-2. **Mobile `.online-dot` offset**: On `<= 768px`, `.avatar-wrap` is `44×44` while `img` is `36×36`, causing `.online-dot` (`bottom: 0; right: 0`) to float outside the avatar circle. Adjusted it to `bottom: 4px; right: 4px` on mobile.
-3. **Stat card sparkline overlap (`.qs-card` / `.qs-spark`)**: Added `min-width: 0` on `.qs-card` and `.qs-data`, single-line ellipsis on `.qs-label`, and `padding-right: 88px` on `.qs-value` (when `.qs-spark` is visible) so the sparkline never collides with the value or label.
-4. **Section header & tab alignment (`.sc-header` / `.tab-pills`)**: Removed the mismatched `padding: 0 4px` on `.sc-header` so titles and buttons align flush with the cards below, and made `.sc-header .tab-pills` span `100%` width with equal `flex: 1 1 0` tabs on narrow screens (`<= 540px`, including Galaxy A55).
-5. **List item & banner overflow**: Added `min-width: 0` and text wrapping/truncation across `.wb-left`, `.course-row`, `.assign-item`, `.ai-body`, and `.dl-item`.
-6. **Bottom nav bar even spacing (`.sidebar-link`)**: Set `flex: 1 1 0; min-width: 0; width: auto;` and `env(safe-area-inset-bottom, 0px)` padding so all 4 bottom-nav items stay identically sized and centered on Galaxy A55 (`360px`–`412px`) and other mobile screens.
-7. **Modal close-button alignment**: Matched `.close-btn` insets to `.modal-content` padding (`24px` desktop, `16px` mobile), increased `.modal-content h2` right padding to `48px` (`--spacing-600`), and added vertical scroll bounds (`max-height: 90vh; overflow-y: auto;`).
-
-Here is the complete updated `student-dashboard.css`:
-
-```css
 /* ============================================================
    TALENT FLOW — Student Dashboard (Light Theme Design System)
    student-dashboard.css
