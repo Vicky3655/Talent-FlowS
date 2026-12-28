@@ -35,6 +35,9 @@
                 <path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/>
             </svg>
         </button>
+        <div class="avatar">
+            <img id="nav-avatar-img" src="" alt="Instructor">
+        </div>
         <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation">
             <span class="hb-bar hb-top"></span>
             <span class="hb-bar hb-mid"></span>
@@ -123,14 +126,9 @@
             </div>
             <div class="header-actions">
                 <button class="btn-meet" id="scheduleMeetBtn" title="Schedule a Google Meet session">
-                    <svg class="gmeet-icon" viewBox="0 0 256 211" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <path d="M144.822 105.322l24.957 28.527 33.562 21.445 5.838-49.792-5.838-48.669-34.205 18.839z" fill="#00832D"/>
-                        <path d="M0 150.66v42.43c0 9.688 7.864 17.554 17.554 17.554h42.43l8.786-32.059-8.786-27.925-29.11-8.786z" fill="#0066DA"/>
-                        <path d="M59.984 0L0 59.984l30.876 8.765 29.108-8.765 8.626-27.545z" fill="#E94235"/>
-                        <rect x="0" y="59.983" width="59.984" height="90.696" fill="#2684FC"/>
-                        <path d="M241.659 25.398L203.341 56.834v98.459l38.477 31.559c5.76 4.512 14.186.4 14.186-6.922V32.179c0-7.403-8.626-11.495-14.345-6.781z" fill="#00AC47"/>
-                        <path d="M144.822 105.322v45.338H59.984v59.984h125.804c9.69 0 17.553-7.866 17.553-17.554v-37.796l-58.519-49.972z" fill="#00AC47"/>
-                        <path d="M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554z" fill="#FFBA00"/>
+                    <svg class="gmeet-icon" viewBox="0 0 64 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M20 3H37A6 6 0 0 1 43 9V39A6 6 0 0 1 37 45H10A8 8 0 0 1 2 37V21A18 18 0 0 1 20 3ZM13 28.5A5.5 5.5 0 1 0 13 39.5A5.5 5.5 0 1 0 13 28.5Z" fill="#FFD000"/>
+                        <path d="M45.5 18.5C45.5 16.9 46.4 15.5 47.8 14.8L56.8 10.2C59.4 8.9 62.5 10.8 62.5 13.7V34.3C62.5 37.2 59.4 39.1 56.8 37.8L47.8 33.2C46.4 32.5 45.5 31.1 45.5 29.5V18.5Z" fill="#FF9800"/>
                     </svg>
                     <span>Schedule Meet</span>
                 </button>
@@ -374,14 +372,9 @@
         <div class="modal-head">
             <div class="meet-head-title">
                 <span class="meet-logo-badge" aria-hidden="true">
-                    <svg class="gmeet-icon" viewBox="0 0 256 211" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M144.822 105.322l24.957 28.527 33.562 21.445 5.838-49.792-5.838-48.669-34.205 18.839z" fill="#00832D"/>
-                        <path d="M0 150.66v42.43c0 9.688 7.864 17.554 17.554 17.554h42.43l8.786-32.059-8.786-27.925-29.11-8.786z" fill="#0066DA"/>
-                        <path d="M59.984 0L0 59.984l30.876 8.765 29.108-8.765 8.626-27.545z" fill="#E94235"/>
-                        <rect x="0" y="59.983" width="59.984" height="90.696" fill="#2684FC"/>
-                        <path d="M241.659 25.398L203.341 56.834v98.459l38.477 31.559c5.76 4.512 14.186.4 14.186-6.922V32.179c0-7.403-8.626-11.495-14.345-6.781z" fill="#00AC47"/>
-                        <path d="M144.822 105.322v45.338H59.984v59.984h125.804c9.69 0 17.553-7.866 17.553-17.554v-37.796l-58.519-49.972z" fill="#00AC47"/>
-                        <path d="M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554z" fill="#FFBA00"/>
+                    <svg class="gmeet-icon" viewBox="0 0 64 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M20 3H37A6 6 0 0 1 43 9V39A6 6 0 0 1 37 45H10A8 8 0 0 1 2 37V21A18 18 0 0 1 20 3ZM13 28.5A5.5 5.5 0 1 0 13 39.5A5.5 5.5 0 1 0 13 28.5Z" fill="#FFD000"/>
+                        <path d="M45.5 18.5C45.5 16.9 46.4 15.5 47.8 14.8L56.8 10.2C59.4 8.9 62.5 10.8 62.5 13.7V34.3C62.5 37.2 59.4 39.1 56.8 37.8L47.8 33.2C46.4 32.5 45.5 31.1 45.5 29.5V18.5Z" fill="#FF9800"/>
                     </svg>
                 </span>
                 <div>
