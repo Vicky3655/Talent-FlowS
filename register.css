@@ -7,9 +7,9 @@
 [hidden] { display: none !important; }
 
 body {
-    font-family: 'Inter', sans-serif; /* */
+    font-family: 'Inter', sans-serif;
     background-color: #FFFFFF;
-    color: #0F172A; /* Your Neutral 1 */
+    color: #0F172A;
 }
 
 /* Layout Container */
@@ -25,7 +25,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    background-color: #FFFFFF; 
+    background-color: #FFFFFF;
 }
 
 .welcome-image {
@@ -48,12 +48,39 @@ body {
     margin-bottom: 30px;
     text-align: center;
 }
+
 .subtitle {
-     font-size: 20px;
-     font-weight: 700;
-     margin-bottom: 30px;
-     text-align: center;
-     color: #0F172A;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 30px;
+    text-align: center;
+    color: #0F172A;
+}
+
+/* Invite Banner (shown when arriving from an invite link) */
+.invite-banner {
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 24px;
+    text-align: left;
+}
+
+.invite-banner strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1D4ED8;
+    margin-bottom: 4px;
+}
+
+.invite-banner p {
+    margin-top: 0;
+    text-align: left;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.45;
 }
 
 /* Form Styling */
@@ -73,7 +100,7 @@ input, select {
     width: 100%;
     padding: 12px 16px;
     margin-bottom: 20px;
-    border: 1.5px solid #2563EB; /* Your Primary Blue */
+    border: 1.5px solid #2563EB;
     border-radius: 8px;
     font-size: 14px;
     font-family: 'Inter', sans-serif;
@@ -81,7 +108,7 @@ input, select {
 }
 
 input::placeholder {
-    color: #64748B; /* Your Neutral 2 */
+    color: #64748B;
     opacity: 0.5;
 }
 
@@ -139,7 +166,7 @@ input::placeholder {
 .sign {
     width: 100%;
     padding: 14px;
-    background-color: #2563EB; /* */
+    background-color: #2563EB;
     color: white;
     border: none;
     border-radius: 8px;
@@ -233,7 +260,7 @@ p a {
     }
 
     .image {
-        display: none; 
+        display: none;
     }
 
     .welcome {
