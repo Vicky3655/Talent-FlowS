@@ -1,3 +1,22 @@
+
+I reviewed `student-dashboard.css`, `student-dashboard.html`, and `student-dashboard.js` and fixed the following content alignment issues:
+
+1. **Top navbar vs. `.content` margin collapse**: Replaced `margin-top: var(--nav-h)` on `.content` with `padding-top` (`calc(var(--nav-h) + var(--spacing-400))` on desktop, `calc(56px + var(--spacing-200))` on mobile) so `body` doesn't collapse margins and push past `100vh` or slide under the fixed header.
+2. **Mobile `.online-dot` offset**: On `<= 768px`, `.avatar-wrap` is `44×44` while `img` is `36×36`, causing `.online-dot` (`bottom: 0; right: 0`) to float outside the avatar circle. Adjusted it to `bottom: 4px; right: 4px` on mobile.
+3. **Stat card sparkline overlap (`.qs-card` / `.qs-spark`)**: Added `min-width: 0` on `.qs-card` and `.qs-data`, single-line ellipsis on `.qs-label`, and `padding-right: 88px` on `.qs-value` (when `.qs-spark` is visible) so the sparkline never collides with the value or label.
+4. **Section header & tab alignment (`.sc-header` / `.tab-pills`)**: Removed the mismatched `padding: 0 4px` on `.sc-header` so titles and buttons align flush with the cards below, and made `.sc-header .tab-pills` span `100%` width with equal `flex: 1 1 0` tabs on narrow screens (`<= 540px`, including Galaxy A55).
+5. **List item & banner overflow**: Added `min-width: 0` and text wrapping/truncation across `.wb-left`, `.course-row`, `.assign-item`, `.ai-body`, and `.dl-item`.
+6. **Bottom nav bar even spacing (`.sidebar-link`)**: Set `flex: 1 1 0; min-width: 0; width: auto;` and `env(safe-area-inset-bottom, 0px)` padding so all 4 bottom-nav items stay identically sized and centered on Galaxy A55 (`360px`–`412px`) and other mobile screens.
+7. **Modal close-button alignment**: Matched `.close-btn` insets to `.modal-content` padding (`24px` desktop, `16px` mobile), increased `.modal-content h2` right padding to `48px` (`--spacing-600`), and added vertical scroll bounds (`max-height: 90vh; overflow-y: auto;`).
+
+Here is the complete updated `student-dashboard.css`:
+
+```css
+/* ============================================================
+   TALENT FLOW — Student Dashboard (Light Theme Design System)
+   student-dashboard.css
+   ============================================================ */
+
 /* ══ RESET & BASE ══ */
 *, *::before, *::after {
     box-sizing: border-box;
@@ -387,9 +406,8 @@ nav::after {
 /* ══ MAIN CONTENT ══ */
 .content {
     margin-left: var(--sb-w);
-    margin-top: var(--nav-h);
-    padding: var(--spacing-400) var(--spacing-400) var(--spacing-600);
-    min-height: calc(100vh - var(--nav-h));
+    padding: calc(var(--nav-h) + var(--spacing-400)) var(--spacing-400) var(--spacing-600);
+    min-height: 100vh;
 }
 
 .content-container {
@@ -419,7 +437,11 @@ nav::after {
     to   { opacity: 1; transform: translateY(0); }
 }
 
-.wb-left { max-width: 680px; }
+.wb-left {
+    flex: 1;
+    min-width: 0;
+    max-width: 680px;
+}
 
 .wb-greeting {
     font-size: 14px;
@@ -434,12 +456,14 @@ nav::after {
     font-weight: 600;
     color: var(--text-inverted);
     margin-bottom: var(--spacing-75);
+    overflow-wrap: anywhere;
 }
 .wb-sub {
     font-size: 14px;
     line-height: 20px;
     color: var(--core-primary-50);
     font-weight: 400;
+    overflow-wrap: anywhere;
 }
 
 .wb-right {
@@ -457,6 +481,7 @@ nav::after {
     padding: var(--spacing-100) var(--spacing-200);
     border-radius: var(--radius-8);
     border: 1px solid var(--surface-info-strong);
+    min-width: 0;
 }
 
 .streak-icon {
@@ -497,6 +522,7 @@ nav::after {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     transition: background 300ms var(--ease-smooth);
 }
 .dismiss-btn:hover { background: var(--action-primary-click); }
@@ -516,6 +542,7 @@ nav::after {
     display: flex;
     align-items: flex-start;
     gap: var(--spacing-100);
+    min-width: 0;
     animation: cardIn 500ms var(--ease-smooth) both;
     animation-delay: var(--delay);
     transition: border-color 300ms var(--ease-smooth), transform 500ms var(--ease-smooth);
@@ -544,19 +571,29 @@ nav::after {
 }
 .qs-icon svg { width: 20px; height: 20px; }
 
-.qs-data { flex: 1; }
-.qs-label { font-size: 12px; line-height: 16px; color: var(--text-tertiary); font-weight: 500; margin-bottom: var(--spacing-50); }
+.qs-data { flex: 1; min-width: 0; }
+.qs-label {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    font-weight: 500;
+    margin-bottom: var(--spacing-50);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .qs-value {
     font-size: 24px;
     line-height: 32px;
     font-weight: 600;
     font-family: 'DM Mono', monospace;
     color: var(--text-primary);
+    padding-right: 88px;
 }
 
 .qs-spark {
     position: absolute;
-    bottom: var(--spacing-75);
+    bottom: var(--spacing-100);
     right: var(--spacing-100);
     opacity: 0.7;
     pointer-events: none;
@@ -575,6 +612,7 @@ nav::after {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-300);
+    min-width: 0;
 }
 
 /* ══ SECTION CARD (radius 24, padding 16 -> nested items radius 8) ══ */
@@ -583,6 +621,7 @@ nav::after {
     border: 1px solid var(--border-primary);
     border-radius: var(--radius-24);
     padding: var(--spacing-200);
+    min-width: 0;
 }
 
 .sc-header {
@@ -591,7 +630,7 @@ nav::after {
     align-items: center;
     gap: var(--spacing-100);
     margin-bottom: var(--spacing-200);
-    padding: 0 var(--spacing-50);
+    padding: 0;
 }
 .sc-header h3 {
     font-size: 18px;
@@ -610,6 +649,7 @@ nav::after {
     background: var(--surface-info-subtle);
     border: 1px solid var(--core-primary-200);
     transition: background 300ms var(--ease-smooth);
+    flex-shrink: 0;
 }
 .sc-link:hover { background: var(--core-primary-100); }
 
@@ -620,6 +660,7 @@ nav::after {
     padding: var(--spacing-25) var(--spacing-100);
     border-radius: var(--radius-full);
     border: 1px solid transparent;
+    flex-shrink: 0;
 }
 .badge-pill.red { background: var(--surface-error-subtle); color: var(--text-error); border-color: var(--core-red-100); }
 
@@ -661,6 +702,7 @@ nav::after {
     border: 1px solid var(--border-primary);
     border-radius: var(--radius-8);
     background: var(--surface-primary);
+    min-width: 0;
     transition: border-color 300ms var(--ease-smooth), background 300ms var(--ease-smooth);
     animation: fadeRow 300ms var(--ease-smooth) both;
     cursor: pointer;
@@ -693,7 +735,15 @@ nav::after {
     text-overflow: ellipsis;
     margin-bottom: var(--spacing-25);
 }
-.cr-meta { font-size: 12px; line-height: 16px; color: var(--text-tertiary); margin-bottom: var(--spacing-75); }
+.cr-meta {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    margin-bottom: var(--spacing-75);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .cr-progress-bar {
     height: 6px;
     background: var(--surface-secondary);
@@ -727,6 +777,7 @@ nav::after {
     border-radius: var(--radius-8);
     border: 1px solid var(--border-primary);
     background: var(--surface-primary);
+    min-width: 0;
     animation: fadeRow 300ms var(--ease-smooth) both;
     transition: border-color 300ms var(--ease-smooth);
 }
@@ -743,19 +794,21 @@ nav::after {
 .ai-status-dot.submitted { background: var(--surface-info); }
 .ai-status-dot.graded    { background: var(--surface-success); }
 
-.ai-body { flex: 1; }
+.ai-body { flex: 1; min-width: 0; }
 .ai-title {
     font-size: 14px;
     line-height: 20px;
     font-weight: 600;
     color: var(--text-primary);
     margin-bottom: var(--spacing-25);
+    overflow-wrap: anywhere;
 }
 .ai-course {
     font-size: 12px;
     line-height: 16px;
     color: var(--text-tertiary);
     margin-bottom: var(--spacing-75);
+    overflow-wrap: anywhere;
 }
 .ai-footer {
     display: flex;
@@ -812,6 +865,7 @@ nav::after {
     border-radius: var(--radius-8);
     background: var(--surface-primary-subtle);
     border: 1px solid var(--border-primary);
+    min-width: 0;
     animation: cardIn 300ms var(--ease-smooth) both;
     transition: border-color 300ms var(--ease-smooth);
 }
@@ -860,7 +914,15 @@ nav::after {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.dl-course { font-size: 12px; line-height: 16px; color: var(--text-tertiary); margin-top: var(--spacing-25); }
+.dl-course {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    margin-top: var(--spacing-25);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .dl-days-left { font-size: 12px; line-height: 16px; font-weight: 600; flex-shrink: 0; }
 .dl-days-left.urgent { color: var(--text-error); }
 .dl-days-left.soon   { color: var(--text-warning); }
@@ -960,6 +1022,8 @@ nav::after {
     border-radius: var(--radius-24);
     width: 100%;
     max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
     padding: var(--spacing-300);
     box-shadow: var(--shadow-elev);
     position: relative;
@@ -976,7 +1040,8 @@ nav::after {
     font-weight: 600;
     margin-bottom: var(--spacing-50);
     color: var(--text-primary);
-    padding-right: var(--spacing-400);
+    padding-right: var(--spacing-600);
+    overflow-wrap: anywhere;
 }
 .modal-course-label {
     font-size: 14px;
@@ -986,8 +1051,8 @@ nav::after {
 }
 .close-btn {
     position: absolute;
-    top: var(--spacing-200);
-    right: var(--spacing-200);
+    top: var(--spacing-300);
+    right: var(--spacing-300);
     background: var(--surface-secondary);
     border: 1px solid var(--border-primary);
     width: 36px;
@@ -1104,6 +1169,11 @@ nav::after {
 }
 
 @media (max-width: 768px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
     nav {
         padding: 0 var(--spacing-200);
         height: 56px;
@@ -1116,6 +1186,7 @@ nav::after {
     .nav-center { display: none; }
     .avatar-wrap { min-width: 44px; min-height: 44px; }
     .avatar-wrap img { width: 36px; height: 36px; }
+    .online-dot { bottom: 4px; right: 4px; }
 
     .hamburger-btn { display: none !important; }
     .sidebar-overlay { display: none !important; }
@@ -1127,11 +1198,11 @@ nav::after {
         bottom: 0;
         right: 0;
         width: 100%;
-        height: 64px;
+        height: calc(64px + env(safe-area-inset-bottom, 0px));
         flex-direction: row;
         align-items: center;
         justify-content: space-around;
-        padding: 0 var(--spacing-75);
+        padding: var(--spacing-50) var(--spacing-75) env(safe-area-inset-bottom, 0px);
         gap: var(--spacing-50);
         background: var(--surface-info);
         border-radius: var(--radius-16) var(--radius-16) 0 0;
@@ -1141,8 +1212,11 @@ nav::after {
     }
 
     .sidebar-link {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto;
         height: 48px;
+        padding: 0 var(--spacing-25);
         border-radius: var(--radius-8);
         display: flex;
         flex-direction: column;
@@ -1152,7 +1226,7 @@ nav::after {
         color: rgba(255, 255, 255, 0.85);
     }
 
-    .sidebar-link svg { width: 20px; height: 20px; }
+    .sidebar-link svg { width: 20px; height: 20px; flex-shrink: 0; }
 
     .sidebar-link::before {
         content: attr(data-tip);
@@ -1162,6 +1236,10 @@ nav::after {
         font-family: inherit;
         order: 2;
         opacity: 0.9;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .sidebar-link::after { display: none; }
@@ -1180,8 +1258,8 @@ nav::after {
 
     .content {
         margin-left: 0;
-        margin-top: 56px;
-        padding: var(--spacing-200) var(--spacing-200) 88px;
+        margin-top: 0;
+        padding: calc(56px + var(--spacing-200)) var(--spacing-200) calc(88px + env(safe-area-inset-bottom, 0px));
     }
 
     .welcome-banner {
@@ -1196,19 +1274,25 @@ nav::after {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: var(--spacing-100);
         width: 100%;
     }
 
     .wb-streak { flex: 1; }
 
     .quick-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-100); }
+    .qs-value { padding-right: 0; }
     .qs-spark { display: none; }
 
     .two-col { grid-template-columns: 1fr; gap: var(--spacing-200); }
     .col-left, .col-right { gap: var(--spacing-200); }
 
-    .section-card { padding: var(--spacing-200); border-radius: var(--radius-16); }
-    .sc-header { flex-wrap: wrap; gap: var(--spacing-75); }
+    .section-card {
+        padding: var(--spacing-200);
+        border-radius: var(--radius-16);
+        overflow: hidden;
+    }
+    .sc-header { flex-wrap: wrap; gap: var(--spacing-100); }
 
     .tab-pills {
         overflow-x: auto;
@@ -1218,149 +1302,59 @@ nav::after {
     .tab-pills::-webkit-scrollbar { display: none; }
     .tab-pill { white-space: nowrap; }
 
+    .modal { padding: var(--spacing-100); align-items: flex-end; }
     .modal-content {
         padding: var(--spacing-200);
-        border-radius: var(--radius-16);
+        max-height: 85vh;
+        border-radius: var(--radius-24) var(--radius-24) var(--radius-16) var(--radius-16);
     }
+    .close-btn { top: var(--spacing-200); right: var(--spacing-200); }
 
-    .profile-popup { right: 0; min-width: 210px; }
-    .dash-toast { bottom: 76px; left: var(--spacing-200); right: var(--spacing-200); }
+    .profile-popup {
+        right: 0;
+        min-width: 210px;
+        max-width: calc(100vw - 32px);
+    }
+    .dash-toast {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        left: var(--spacing-200);
+        right: var(--spacing-200);
+    }
 }
 
-@media (max-width: 480px) {
-    .quick-stats { grid-template-columns: 1fr; }
-}
-
-/* ══ GALAXY A55 PORTRAIT DISPLAY (360px – 412px CSS viewport) ══ */
-@media (max-width: 430px) {
-    html, body {
-        max-width: 100%;
-        overflow-x: hidden;
-    }
-
-    .content {
-        margin-top: 0;
-        padding: calc(56px + var(--spacing-200)) var(--spacing-200) calc(88px + env(safe-area-inset-bottom, 0px));
-    }
-
-    .welcome-banner {
-        gap: var(--spacing-100);
-    }
-
-    .wb-left {
-        min-width: 0;
-    }
-
-    .wb-name {
-        font-size: 20px;
-        line-height: 28px;
-        overflow-wrap: anywhere;
-    }
-
-    .wb-sub {
-        overflow-wrap: anywhere;
-    }
-
-    .wb-right {
-        gap: var(--spacing-100);
-    }
-
-    .wb-streak {
-        min-width: 0;
-        padding: var(--spacing-75) var(--spacing-100);
-    }
-
-    .dismiss-btn {
-        flex-shrink: 0;
-    }
-
-    .qs-card,
-    .qs-data,
-    .section-card,
-    .course-row,
-    .assign-item,
-    .dl-item {
-        min-width: 0;
-    }
-
-    .section-card {
-        overflow: hidden;
-    }
-
-    .sc-header {
-        padding: 0;
-        gap: var(--spacing-100);
-    }
-
+@media (max-width: 540px) {
     .sc-header .tab-pills {
         width: 100%;
         display: flex;
     }
 
     .sc-header .tab-pill {
-        flex: 1;
+        flex: 1 1 0;
         text-align: center;
         padding: var(--spacing-75) var(--spacing-50);
     }
+}
 
-    .cr-meta,
-    .dl-course {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+@media (max-width: 480px) {
+    .quick-stats { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 430px) {
+    .wb-name {
+        font-size: 20px;
+        line-height: 28px;
     }
 
-    .ai-body {
-        min-width: 0;
-    }
-
-    .ai-title,
-    .ai-course {
-        overflow-wrap: anywhere;
+    .wb-streak {
+        padding: var(--spacing-75) var(--spacing-100);
     }
 
     .sidebar {
-        height: calc(64px + env(safe-area-inset-bottom, 0px));
         padding: var(--spacing-50) var(--spacing-50) env(safe-area-inset-bottom, 0px);
-    }
-
-    .sidebar-link {
-        min-width: 0;
-        width: auto;
-        padding: 0 var(--spacing-25);
     }
 
     .sidebar-link::before {
         font-size: 11px;
         line-height: 14px;
-        max-width: 100%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .profile-popup {
-        max-width: calc(100vw - 32px);
-    }
-
-    .modal {
-        padding: var(--spacing-100);
-        align-items: flex-end;
-    }
-
-    .modal-content {
-        max-height: 85vh;
-        overflow-y: auto;
-        border-radius: var(--radius-24) var(--radius-24) var(--radius-16) var(--radius-16);
-    }
-
-    .modal-content h2 {
-        padding-right: var(--spacing-600);
-        overflow-wrap: anywhere;
-    }
-
-    .close-btn {
-        top: var(--spacing-200);
-        right: var(--spacing-200);
     }
 }
