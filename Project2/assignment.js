@@ -1,8 +1,3 @@
-/* ══════════════════════════════════════════
-   assignment.js
-   Talent Flow – Student Assignment Page
-══════════════════════════════════════════ */
-
 function waitForTalentFlowAuth(timeoutMs = 8000) {
     if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
     return new Promise((resolve) => {
@@ -35,7 +30,10 @@ let notifications = [];
 let activeFilter  = 'all';
 let activeSearch  = '';
 let currentSubmitId = null;
+let pendingSubmissionFile = null;
 let hasLoadError = false;
+
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
 
 /* ── Helpers ── */
 function daysUntil(dateStr) {
@@ -52,6 +50,12 @@ function formatDate(dateStr) {
 
 function formatDateTime(isoStr) {
     return new Date(isoStr).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
 function gradeLabel(score) {
@@ -89,6 +93,8 @@ function toUiAssignment(a) {
         feedback: sub?.feedback || null,
         submittedAt: sub?.submittedAt || null,
         gradedAt: sub?.gradedAt || null,
+        submissionLink: sub?.submissionLink || '',
+        submissionText: sub?.submissionText || '',
         maxScore: max,
     };
 }
@@ -312,11 +318,59 @@ function updateChips() {
     document.getElementById('chipGradedCount').textContent    = ASSIGNMENTS.filter(a => a.status === 'graded').length;
 }
 
+/* ── File staging helpers ── */
+function stageSubmissionFile(file) {
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+        showToast('File exceeds 50 MB limit. Upload a smaller file or paste a Google Drive link.', 'warning');
+        return;
+    }
+    pendingSubmissionFile = file;
+    document.getElementById('selectedFileName').textContent = file.name;
+    document.getElementById('selectedFileSize').textContent = formatFileSize(file.size);
+    document.getElementById('selectedFileChip').hidden = false;
+}
+
+function clearStagedSubmissionFile() {
+    pendingSubmissionFile = null;
+    const input = document.getElementById('submitFileInput');
+    if (input) input.value = '';
+    const chip = document.getElementById('selectedFileChip');
+    if (chip) chip.hidden = true;
+}
+
+function setupSubmissionFileDrop() {
+    const drop  = document.getElementById('submitFileDrop');
+    const input = document.getElementById('submitFileInput');
+    const rmBtn = document.getElementById('removeSelectedFile');
+    if (!drop || !input) return;
+
+    drop.addEventListener('click', () => input.click());
+    drop.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+    });
+    drop.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        drop.classList.add('drag-over');
+    });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+    drop.addEventListener('drop', (e) => {
+        e.preventDefault();
+        drop.classList.remove('drag-over');
+        if (e.dataTransfer.files?.[0]) stageSubmissionFile(e.dataTransfer.files[0]);
+    });
+    input.addEventListener('change', () => {
+        if (input.files?.[0]) stageSubmissionFile(input.files[0]);
+    });
+    if (rmBtn) rmBtn.addEventListener('click', clearStagedSubmissionFile);
+}
+
 /* ── Submit modal ── */
 function openSubmitModal(id) {
     const a = ASSIGNMENTS.find(a => a.id === id);
     if (!a) return;
     currentSubmitId = id;
+    clearStagedSubmissionFile();
 
     document.getElementById('submitModalTitle').textContent = a.title;
     document.getElementById('submitModalCourse').textContent = a.course;
@@ -326,14 +380,15 @@ function openSubmitModal(id) {
     else if (days === 0) dueText += ' (Due today)';
     document.getElementById('submitModalDue').textContent = dueText;
 
-    document.getElementById('submitLink').value = '';
-    document.getElementById('submitNote').value = '';
+    document.getElementById('submitLink').value = a.submissionLink || '';
+    document.getElementById('submitNote').value = a.submissionText || '';
 
     document.getElementById('submitModal').classList.add('open');
 }
 
 function closeSubmitModal() {
     document.getElementById('submitModal').classList.remove('open');
+    clearStagedSubmissionFile();
     currentSubmitId = null;
 }
 
@@ -353,11 +408,11 @@ function notifyInstructorOfSubmission(assignment) {
 
 /* ── Confirm submission ── */
 async function handleSubmit() {
-    const link = document.getElementById('submitLink').value.trim();
+    let link   = document.getElementById('submitLink').value.trim();
     const note = document.getElementById('submitNote').value.trim();
 
-    if (!link && !note) {
-        showToast('Add a link or a note before submitting.', 'warning');
+    if (!pendingSubmissionFile && !link && !note) {
+        showToast('Upload a file, add a link, or write a note before submitting.', 'warning');
         return;
     }
 
@@ -365,9 +420,17 @@ async function handleSubmit() {
     if (!a) return;
 
     const confirmBtn = document.getElementById('confirmSubmit');
+    const originalHtml = confirmBtn.innerHTML;
     confirmBtn.disabled = true;
 
     try {
+        if (pendingSubmissionFile) {
+            confirmBtn.textContent = 'Uploading file...';
+            link = await TalentFlowData.uploadAssignmentFile(a.id, currentStudentId, pendingSubmissionFile);
+            document.getElementById('submitLink').value = link;
+        }
+
+        confirmBtn.textContent = 'Submitting...';
         await TalentFlowData.submitStudentAssignment(a.id, currentStudentId, { text: note, link });
         await loadAssignments();
         closeSubmitModal();
@@ -385,9 +448,10 @@ async function handleSubmit() {
         notifyInstructorOfSubmission(a);
     } catch (err) {
         console.error('Submitting assignment failed:', err);
-        showToast('Could not submit. Please try again.', 'error');
+        showToast('Could not upload or submit. Please try again.', 'error');
     } finally {
         confirmBtn.disabled = false;
+        confirmBtn.innerHTML = originalHtml;
     }
 }
 
@@ -510,6 +574,7 @@ function setupNavPopups() {
 /* ── DOMContentLoaded ── */
 document.addEventListener('DOMContentLoaded', async () => {
     setupNavPopups();
+    setupSubmissionFileDrop();
     renderLoadingSkeleton();
 
     document.getElementById('filterTabs').addEventListener('click', e => {
