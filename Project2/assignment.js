@@ -1,4 +1,3 @@
-
 /* ══════════════════════════════════════════
    assignment.js
    Talent Flow – Student Assignment Page
@@ -61,6 +60,12 @@ function gradeLabel(score) {
     if (score >= 60) return 'Merit';
     if (score >= 50) return 'Pass';
     return 'Needs improvement';
+}
+
+function gradeTier(score) {
+    if (score >= 90) return 'high';
+    if (score > 40)  return 'mid';
+    return 'low';
 }
 
 function dueUrgency(days) {
@@ -206,9 +211,10 @@ function renderCards() {
 function buildCard(a, idx) {
     const days = daysUntil(a.dueDate);
     const urgency = dueUrgency(days);
+    const tierClass = a.status === 'graded' ? `grade-${gradeTier(a.grade)}` : '';
 
     const card = document.createElement('div');
-    card.className = `asgn-card status-${a.status}`;
+    card.className = `asgn-card status-${a.status}${tierClass ? ` ${tierClass}` : ''}`;
     card.style.animationDelay = `${idx * 45}ms`;
 
     const statusLabels = { pending: 'Pending', submitted: 'Submitted', graded: 'Graded', late: 'Late' };
@@ -216,7 +222,7 @@ function buildCard(a, idx) {
     let topHTML = `
         <div class="card-top">
             <p class="card-title">${escapeHtml(a.title)}</p>
-            <span class="status-badge ${a.status}">${statusLabels[a.status]}</span>
+            <span class="status-badge ${a.status}${tierClass ? ` ${tierClass}` : ''}">${statusLabels[a.status]}</span>
         </div>`;
 
     let dueText = '';
@@ -249,7 +255,7 @@ function buildCard(a, idx) {
 
     if (a.status === 'graded') {
         topHTML += `
-            <div class="card-grade">
+            <div class="card-grade ${tierClass}">
                 <div class="grade-score">${a.grade}<span>/100</span></div>
                 <div class="grade-bar-wrap">
                     <p class="grade-bar-label">${gradeLabel(a.grade)}</p>
@@ -283,7 +289,7 @@ function buildCard(a, idx) {
             <button class="btn-resubmit" data-id="${a.id}">Resubmit</button>`;
     } else if (a.status === 'graded') {
         footerHTML += `
-            <button class="btn-view-grade" data-id="${a.id}">
+            <button class="btn-view-grade ${tierClass}" data-id="${a.id}">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/>
                 </svg>
@@ -397,6 +403,8 @@ function openGradeModal(id) {
     const a = ASSIGNMENTS.find(a => a.id === id);
     if (!a || a.status !== 'graded') return;
 
+    const tierClass = `grade-${gradeTier(a.grade)}`;
+
     document.getElementById('gradeModalTitle').textContent   = a.title;
     document.getElementById('gradeModalCourse').textContent  = a.course;
     document.getElementById('gradeScore').textContent        = a.grade;
@@ -404,10 +412,17 @@ function openGradeModal(id) {
     document.getElementById('gradeDate').textContent         = a.gradedAt ? `Graded ${formatDateTime(a.gradedAt)}` : '';
     document.getElementById('feedbackText').textContent      = a.feedback || 'No feedback provided.';
 
-    const circle = document.getElementById('gradeCircle');
-    if (a.grade >= 75)      circle.style.borderColor = 'var(--border-success)';
-    else if (a.grade >= 60) circle.style.borderColor = 'var(--border-warning)';
-    else                    circle.style.borderColor = 'var(--border-error)';
+    const gradeDisplay = document.querySelector('#gradeModal .grade-display');
+    if (gradeDisplay) {
+        gradeDisplay.classList.remove('grade-low', 'grade-mid', 'grade-high');
+        gradeDisplay.classList.add(tierClass);
+    }
+
+    const gradeIcon = document.querySelector('#gradeModal .grade-icon');
+    if (gradeIcon) {
+        gradeIcon.classList.remove('grade-low', 'grade-mid', 'grade-high');
+        gradeIcon.classList.add(tierClass);
+    }
 
     document.getElementById('gradeModal').classList.add('open');
 }
@@ -567,4 +582,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentStudentId = user.uid;
 
     await fetchAndRender();
-});
+})
