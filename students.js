@@ -698,7 +698,7 @@ tableBody.addEventListener('click', handleStudentActionClick);
 gridWrap.addEventListener('click', handleStudentActionClick);
 
 /* ─── EMAILJS + INVITE LINK CONFIG ─────── */
-const EJS_KEY      = 'YRtV6OjHqgCt9kEUR';
+const EJS_KEY      = 'aswV9MDjie64eEPqS';
 const EJS_SERVICE  = 'service_r0319pe';
 const EJS_TEMPLATE = 'template_ynpr1m8';
 
