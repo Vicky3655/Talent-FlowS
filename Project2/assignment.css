@@ -1013,6 +1013,81 @@ nav::after {
     outline-offset: 2px;
 }
 
+.file-drop-zone {
+    border: 1px dashed var(--border-input);
+    border-radius: var(--radius-12);
+    padding: var(--spacing-200);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--spacing-50);
+    cursor: pointer;
+    background: var(--surface-primary-subtle);
+    color: var(--icon-subtle);
+    margin-bottom: var(--spacing-100);
+    transition: border-color 300ms var(--ease-smooth), background 300ms var(--ease-smooth);
+}
+.file-drop-zone:hover,
+.file-drop-zone.drag-over {
+    border-color: var(--border-action-primary);
+    background: var(--surface-info-subtle);
+    color: var(--icon-info);
+}
+.drop-title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+.drop-sub   { font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+
+.selected-file-chip {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-75);
+    padding: var(--spacing-75) var(--spacing-100);
+    background: var(--surface-info-subtle);
+    border: 1px solid var(--core-primary-200);
+    border-radius: var(--radius-8);
+    margin-bottom: var(--spacing-100);
+}
+.selected-file-chip[hidden] { display: none; }
+.sfc-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-info);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sfc-size { font-size: 12px; color: var(--text-tertiary); flex-shrink: 0; }
+.sfc-remove {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: var(--radius-4);
+}
+.sfc-remove:hover { background: var(--surface-error-subtle); color: var(--text-error); }
+
+.or-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-100);
+    margin: var(--spacing-100) 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+}
+.or-divider::before,
+.or-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border-primary);
+}
+
 .modal-box textarea {
     width: 100%;
     padding: var(--spacing-75) var(--spacing-100);
@@ -1205,7 +1280,7 @@ nav::after {
         right: 0;
     }
 
-    /* Bottom nav bar (4 items -> 12px labels fit cleanly, >= 44px height) */
+    /* Bottom nav bar */
     .sidebar {
         top: auto;
         left: 0;
