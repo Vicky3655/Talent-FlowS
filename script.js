@@ -1,5 +1,105 @@
+const PENDING_INVITE_KEY = "tf_pending_invite";
+
+function getInviteFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const rawInvite = params.get("invite");
+    if (!rawInvite) return null;
+
+    const token = rawInvite.startsWith("inv_") ? rawInvite.slice(4) : rawInvite;
+    const email = (params.get("email") || "").trim();
+    const courseIds = (params.get("courses") || "")
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean);
+    const instructorId = (params.get("instructor") || "").trim();
+
+    return {
+        rawInvite,
+        token,
+        email,
+        courseIds,
+        instructorId,
+        savedAt: Date.now(),
+    };
+}
+
+function savePendingInviteFromUrl() {
+    const invite = getInviteFromUrl();
+    if (!invite) return null;
+    try {
+        localStorage.setItem(PENDING_INVITE_KEY, JSON.stringify(invite));
+    } catch (err) {
+        console.warn("Could not save pending invite:", err);
+    }
+    return invite;
+}
+
+function getPendingInvite() {
+    try {
+        const raw = localStorage.getItem(PENDING_INVITE_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+async function setupInviteBanner() {
+    const invite = savePendingInviteFromUrl();
+    if (!invite) return null;
+
+    const emailInput = document.getElementById("Email");
+    if (emailInput && invite.email && !emailInput.value) {
+        emailInput.value = invite.email;
+    }
+
+    const banner = document.getElementById("inviteBanner");
+    const bannerTitle = document.getElementById("inviteBannerTitle");
+    const bannerText = document.getElementById("inviteBannerText");
+
+    if (banner) {
+        if (invite.courseIds.length > 0 && bannerText) {
+            bannerText.textContent = `Create your account below to join and enroll in ${invite.courseIds.length} course${invite.courseIds.length > 1 ? "s" : ""}.`;
+        }
+        banner.hidden = false;
+    }
+
+    // If invites-store.js exposes a lookup method, fetch personal message / details
+    if (window.TalentFlowInvites && typeof window.TalentFlowInvites.getInvite === "function") {
+        try {
+            const record = await window.TalentFlowInvites.getInvite(invite.token);
+            if (record) {
+                if (record.email && emailInput && !emailInput.value) {
+                    emailInput.value = record.email;
+                }
+                if (record.message && bannerText) {
+                    bannerText.textContent = record.message;
+                }
+                if (bannerTitle) {
+                    bannerTitle.textContent = "You've been invited to join Talent Flow";
+                }
+            }
+        } catch (err) {
+            console.warn("Invite lookup skipped:", err);
+        }
+    }
+
+    return invite;
+}
+
+async function tryClaimInvite(user, invite) {
+    if (!invite) return;
+    if (window.TalentFlowInvites && typeof window.TalentFlowInvites.acceptInvite === "function") {
+        try {
+            await window.TalentFlowInvites.acceptInvite(invite.token, user?.uid);
+        } catch (err) {
+            console.warn("Could not mark invite accepted immediately:", err);
+        }
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     const auth = window.TalentFlowAuth;
+    setupInviteBanner();
 
     const googleBtn = document.getElementById("googleSignInBtn");
     if (googleBtn) {
@@ -8,6 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 alert("Still starting up — please try again in a moment.");
                 return;
             }
+            savePendingInviteFromUrl();
             auth.signInWithGoogle().catch((err) => {
                 if (err && (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request")) return;
                 alert(auth.friendlyError ? auth.friendlyError(err) : "Something went wrong — please try again.");
@@ -29,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const createAccountBtn = document.getElementById("createAccountBtn");
     if (createAccountBtn) {
         createAccountBtn.addEventListener("click", async (e) => {
-            e.preventDefault(); // Prevents form refresh
+            e.preventDefault();
 
             const name = document.getElementById("Name").value.trim();
             const email = document.getElementById("Email").value.trim();
@@ -49,10 +150,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            const invite = savePendingInviteFromUrl() || getPendingInvite();
+
             createAccountBtn.disabled = true;
             try {
-                const { user, role } = await auth.register(name, email, password);
-                auth.redirectToRoleProfile(role, user);
+                const { user, role } = await auth.register(name, email, password, invite ? { role: "student", invite } : undefined);
+                await tryClaimInvite(user, invite);
+                auth.redirectToRoleProfile(role || (invite ? "student" : role), user);
             } catch (err) {
                 createAccountBtn.disabled = false;
                 alert(auth.friendlyError ? auth.friendlyError(err) : "Something went wrong — please try again.");
@@ -85,9 +189,6 @@ document.addEventListener("DOMContentLoaded", () => {
             } catch (err) {
                 loginBtn.disabled = false;
 
-                // Existing account, just never confirmed — send them to
-                // finish that instead of leaving them stuck on an alert
-                // with no way forward.
                 const raw = ((err && (err.message || err.error_description)) || "").toLowerCase();
                 if (raw.includes("email not confirmed")) {
                     auth.rememberPendingEmail(email);
@@ -136,11 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // 3c. Password recovery (password.html) — Supabase redirects here
-    // with a recovery token in the URL after someone clicks the link
-    // in their reset email. auth.js detects it and fires
-    // "tf-password-recovery"; this swaps the "send a link" form for
-    // a "set a new password" one.
+    // 3c. Password recovery (password.html)
     const resetNewPass = document.getElementById("resetNewPass");
     if (resetNewPass) {
         const showNewPasswordForm = () => {
@@ -187,15 +284,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const pathButtons = document.querySelectorAll(".select-btn");
     pathButtons.forEach(button => {
         button.addEventListener("click", () => {
-            // Here you can link to specific course pages in the future
             alert("Path Selected: " + button.innerText);
-            // window.location.href = "course-details.html"; 
         });
     });
 });
 
-// 6. Password strength warning (register.html) — must contain
-//    letters, numbers, AND symbols together, checked live as they type.
+// 6. Password strength warning (register.html)
 function setupPasswordStrength() {
     const input   = document.getElementById('password');
     const warning = document.getElementById('passwordStrengthWarning');
@@ -228,14 +322,13 @@ function setupPasswordStrength() {
     input.addEventListener('input', check);
 }
 
-// Reusable everywhere a submit handler wants to double check strength
-// before letting a password through, not just show the warning.
 function isPasswordStrong(password) {
     return password.length >= 8
         && /[A-Za-z]/.test(password)
         && /[0-9]/.test(password)
         && /[^A-Za-z0-9]/.test(password);
 }
+
 // 5. Password show/hide toggle (login.html + register.html)
 function setupPasswordToggles() {
     document.querySelectorAll(".toggle-password").forEach((btn) => {
