@@ -4,15 +4,11 @@ let COURSES = [];
 let currentInstructorId = null;
 let hasLoadError = false;
 
-/* ─── OFFICIAL GOOGLE MEET SVG ────────── */
-const GMEET_SVG = `<svg class="gmeet-icon" viewBox="0 0 256 211" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M144.822 105.322l24.957 28.527 33.562 21.445 5.838-49.792-5.838-48.669-34.205 18.839z" fill="#00832D"/>
-    <path d="M0 150.66v42.43c0 9.688 7.864 17.554 17.554 17.554h42.43l8.786-32.059-8.786-27.925-29.11-8.786z" fill="#0066DA"/>
-    <path d="M59.984 0L0 59.984l30.876 8.765 29.108-8.765 8.626-27.545z" fill="#E94235"/>
-    <rect x="0" y="59.983" width="59.984" height="90.696" fill="#2684FC"/>
-    <path d="M241.659 25.398L203.341 56.834v98.459l38.477 31.559c5.76 4.512 14.186.4 14.186-6.922V32.179c0-7.403-8.626-11.495-14.345-6.781z" fill="#00AC47"/>
-    <path d="M144.822 105.322v45.338H59.984v59.984h125.804c9.69 0 17.553-7.866 17.553-17.554v-37.796l-58.519-49.972z" fill="#00AC47"/>
-    <path d="M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554z" fill="#FFBA00"/>
+/* ─── MEET ICON SVG ───────────────────── */
+const GMEET_SVG = `<svg class="gmeet-icon" viewBox="0 0 28 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M1.5 9.5C1.5 5.36 4.86 2 9 2H16.5C17.88 2 19 3.12 19 4.5V19.5C19 20.88 17.88 22 16.5 22H5.5C3.29 22 1.5 20.21 1.5 18V9.5Z" fill="#FFD200"/>
+    <circle cx="6.5" cy="17" r="2.3" fill="#FFFFFF"/>
+    <path d="M19.8 8.3C19.8 7.5 20.3 6.8 21.0 6.4L24.6 4.5C25.6 4.0 26.5 4.7 26.5 5.8V18.2C26.5 19.3 25.6 20.0 24.6 19.5L21.0 17.6C20.3 17.2 19.8 16.5 19.8 15.7V8.3Z" fill="#FF9500"/>
 </svg>`;
 
 /* ─── AVATAR COLOUR PALETTE (>= 4.5:1 contrast with white initials) ───────────── */
