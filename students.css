@@ -459,7 +459,7 @@ nav::after {
 }
 .btn-primary svg { width: 18px; height: 18px; flex-shrink: 0; }
 
-/* ── Google Meet Official Button ── */
+/* ── Meet Button ── */
 .btn-meet {
     display: inline-flex;
     align-items: center;
@@ -475,18 +475,18 @@ nav::after {
     font-weight: 600;
     cursor: pointer;
     font-family: inherit;
-    transition: background 300ms var(--ease-smooth), border-color 300ms var(--ease-smooth);
+    transition: background 300ms var(--ease-smooth), border-color 300ms var(--ease-smooth), color 300ms var(--ease-smooth);
     white-space: nowrap;
 }
 .btn-meet:hover {
-    background: var(--google-tonal);
-    border-color: var(--google-blue);
-    color: var(--google-blue-d);
+    background: var(--surface-warning-subtle);
+    border-color: var(--core-yellow-400);
+    color: var(--text-primary);
 }
 .btn-meet:active {
-    background: var(--google-tonal-d);
+    background: var(--core-yellow-100);
 }
-.btn-meet svg.gmeet-icon { width: 18px; height: 16px; flex-shrink: 0; display: block; }
+.btn-meet svg.gmeet-icon { width: 19px; height: 16px; flex-shrink: 0; display: block; }
 
 /* ─── STAT CARDS (radius 16, padding 16 -> icon radius 8) ─── */
 .stat-cards {
@@ -884,8 +884,8 @@ nav::after {
 }
 .action-btn.meet-btn svg.gmeet-icon { width: 16px; height: 14px; }
 .action-btn.meet-btn:hover {
-    background: var(--google-tonal);
-    border-color: var(--google-blue);
+    background: var(--surface-warning-subtle);
+    border-color: var(--core-yellow-400);
 }
 
 /* ─── LOADING SKELETON & EMPTY / ERROR STATES ─── */
@@ -1274,7 +1274,7 @@ nav::after {
     justify-content: center;
     flex-shrink: 0;
 }
-.meet-logo-badge svg.gmeet-icon { width: 22px; height: 18px; }
+.meet-logo-badge svg.gmeet-icon { width: 22px; height: 19px; }
 .meet-subtitle {
     font-size: 12px;
     line-height: 16px;
