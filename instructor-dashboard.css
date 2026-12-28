@@ -690,9 +690,8 @@ nav::after {
 /* ══ MAIN CONTENT ══ */
 .content {
     margin-left: var(--sb-w);
-    margin-top: var(--nav-h);
-    padding: var(--spacing-400) var(--spacing-400) var(--spacing-600);
-    min-height: calc(100vh - var(--nav-h));
+    padding: calc(var(--nav-h) + var(--spacing-400)) var(--spacing-400) var(--spacing-600);
+    min-height: 100vh;
 }
 
 .content-container {
@@ -724,6 +723,7 @@ nav::after {
 
 .wb-left {
     max-width: 680px;
+    min-width: 0;
 }
 
 .wb-greeting {
@@ -809,6 +809,7 @@ nav::after {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     transition: background 300ms var(--ease-smooth);
 }
 
@@ -833,6 +834,7 @@ nav::after {
     gap: var(--spacing-100);
     position: relative;
     overflow: hidden;
+    min-width: 0;
     transition: border-color 300ms var(--ease-smooth), transform 500ms var(--ease-smooth);
 }
 
@@ -856,6 +858,11 @@ nav::after {
 .qs-icon svg {
     width: 20px;
     height: 20px;
+}
+
+.qs-data {
+    flex: 1;
+    min-width: 0;
 }
 
 .qs-label {
@@ -894,6 +901,7 @@ nav::after {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-300);
+    min-width: 0;
 }
 
 /* ── SECTION CARDS (outer radius 24, padding 16 -> nested radius 8) ── */
@@ -902,6 +910,7 @@ nav::after {
     border: 1px solid var(--border-primary);
     border-radius: var(--radius-24);
     padding: var(--spacing-200);
+    min-width: 0;
 }
 
 .sc-header {
@@ -992,6 +1001,7 @@ nav::after {
     padding: var(--spacing-75) var(--spacing-100);
     cursor: pointer;
     font-family: inherit;
+    flex-shrink: 0;
     transition: background 300ms var(--ease-smooth), border-color 300ms var(--ease-smooth);
 }
 
@@ -1015,6 +1025,7 @@ nav::after {
     padding: var(--spacing-50) var(--spacing-100);
     border-radius: var(--radius-full);
     border: 1px solid transparent;
+    white-space: nowrap;
 }
 
 .badge-pill.blue  { background: var(--surface-info-subtle); color: var(--text-info); border-color: var(--core-primary-200); }
@@ -1068,6 +1079,7 @@ nav::after {
     border-radius: var(--radius-8);
     border: 1px solid var(--border-primary);
     background: var(--surface-primary);
+    min-width: 0;
     transition: border-color 300ms var(--ease-smooth), background 300ms var(--ease-smooth);
 }
 
@@ -1332,6 +1344,7 @@ nav::after {
     width: 8px;
     height: 8px;
     border-radius: var(--radius-full);
+    flex-shrink: 0;
 }
 
 .deadline-list {
@@ -1348,6 +1361,7 @@ nav::after {
     border-radius: var(--radius-8);
     background: var(--surface-primary-subtle);
     border: 1px solid var(--border-primary);
+    min-width: 0;
 }
 
 .dl-date-box {
@@ -1450,7 +1464,8 @@ nav::after {
     font-weight: 600;
     margin-bottom: var(--spacing-50);
     color: var(--text-primary);
-    padding-right: var(--spacing-400);
+    padding-right: var(--spacing-600);
+    overflow-wrap: anywhere;
 }
 
 .modal-course-label {
@@ -1462,8 +1477,8 @@ nav::after {
 
 .close-btn {
     position: absolute;
-    top: var(--spacing-200);
-    right: var(--spacing-200);
+    top: var(--spacing-300);
+    right: var(--spacing-300);
     background: var(--surface-secondary);
     border: 1px solid var(--border-primary);
     width: 36px;
@@ -1654,8 +1669,13 @@ nav::after {
     }
 }
 
-/* ─── MOBILE VIEWPORT (<= 768px / 390px) ─── */
+/* ─── MOBILE VIEWPORT (<= 768px / Galaxy A55 360px-412px) ─── */
 @media (max-width: 768px) {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
     nav {
         padding: 0 var(--spacing-200) !important;
         height: 56px !important;
@@ -1668,6 +1688,14 @@ nav::after {
     .avatar-wrap {
         min-width: 44px;
         min-height: 44px;
+    }
+    .avatar-wrap img {
+        width: 36px;
+        height: 36px;
+    }
+    .online-dot {
+        bottom: 4px;
+        right: 4px;
     }
 
     .sidebar {
@@ -1801,25 +1829,200 @@ nav::after {
 
     .content {
         margin-left: 0 !important;
-        margin-top: 56px !important;
-        padding: var(--spacing-200) !important;
+        margin-top: 0 !important;
+        padding: calc(56px + var(--spacing-200)) var(--spacing-200) var(--spacing-500) !important;
     }
 
-    .welcome-banner {
-        flex-direction: column;
-        align-items: stretch;
+    .content-container {
         gap: var(--spacing-200);
+    }
+
+    /* Welcome banner — grid alignment on mobile */
+    .welcome-banner {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--spacing-200);
+        padding: var(--spacing-200);
+        border-radius: var(--radius-16);
+    }
+
+    .wb-name {
+        font-size: 20px;
+        line-height: 28px;
+        overflow-wrap: anywhere;
+    }
+
+    .wb-sub {
+        overflow-wrap: anywhere;
+    }
+
+    .wb-right {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--spacing-100);
+        width: 100%;
+    }
+
+    .wb-streak {
+        min-width: 0;
+        padding: var(--spacing-75) var(--spacing-100);
+    }
+
+    /* Stat cards — clean 2-col grid, stacked card internals so words never wrap awkwardly */
+    .quick-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--spacing-100);
+    }
+
+    .qs-card {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--spacing-75);
         padding: var(--spacing-200);
     }
 
-    .quick-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--spacing-100);
+    .qs-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .qs-label {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .qs-value {
+        font-size: 20px;
+        line-height: 28px;
+    }
+
+    .qs-spark {
+        display: none;
     }
 
     .two-col {
         grid-template-columns: 1fr;
         gap: var(--spacing-200);
+    }
+
+    .col-left,
+    .col-right {
+        gap: var(--spacing-200);
+    }
+
+    /* Section cards & headers — CSS Grid instead of crowded flex */
+    .section-card {
+        padding: var(--spacing-200);
+        border-radius: var(--radius-16);
+        overflow: hidden;
+    }
+
+    .sc-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--spacing-100);
+        padding: 0;
+        margin-bottom: var(--spacing-200);
+    }
+
+    .sc-header h3 {
+        font-size: 16px;
+        line-height: 24px;
+        min-width: 0;
+    }
+
+    .sc-header .tab-pills {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sc-header .tab-pill {
+        text-align: center;
+        padding: var(--spacing-75) var(--spacing-50);
+    }
+
+    /* Assignment & submission rows — strict grid tracks so words get full width */
+    .assign-item {
+        display: grid;
+        grid-template-columns: 8px minmax(0, 1fr);
+        align-items: start;
+        gap: var(--spacing-75) var(--spacing-100);
+    }
+
+    .ai-status-dot {
+        margin-top: 6px;
+    }
+
+    .ai-title,
+    .ai-course {
+        overflow-wrap: anywhere;
+    }
+
+    .ai-meta {
+        grid-column: 2;
+        margin-left: 0;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: var(--spacing-75);
+    }
+
+    /* Weekly chart summary — equal 3-column grid */
+    .wc-summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 1px minmax(0, 1fr);
+        align-items: center;
+        padding: var(--spacing-100);
+    }
+
+    .wcs-item {
+        min-width: 0;
+        padding: 0 var(--spacing-25);
+    }
+
+    .wcs-val {
+        font-size: 16px;
+        line-height: 24px;
+    }
+
+    .wcs-lbl {
+        overflow-wrap: break-word;
+    }
+
+    /* Radar legend — clean 2-column grid */
+    .radar-legend {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--spacing-75) var(--spacing-100);
+        width: 100%;
+    }
+
+    .rl-item {
+        min-width: 0;
+        align-items: flex-start;
+    }
+
+    .rl-dot {
+        margin-top: 4px;
+    }
+
+    /* Deadlines — strict 3-track grid */
+    .dl-item {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--spacing-100);
+    }
+
+    .dl-course {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .modal-grid-2 {
@@ -1832,9 +2035,25 @@ nav::after {
         padding: var(--spacing-200);
     }
 
+    .close-btn {
+        top: var(--spacing-200);
+        right: var(--spacing-200);
+    }
+
     .notif-panel {
         right: var(--spacing-200);
         left: var(--spacing-200);
         width: auto;
+    }
+
+    #toast-container {
+        right: var(--spacing-200);
+        left: var(--spacing-200);
+        bottom: var(--spacing-200);
+    }
+
+    .toast {
+        min-width: 0;
+        max-width: 100%;
     }
 }
