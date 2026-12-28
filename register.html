@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="register.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="invites-store.js"></script>
     <script type="module" src="auth.js"></script>
     <script src="script.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,6 +20,10 @@
             <div class="welcome-text">
                 <h1>Welcome to Talent Flow!</h1>
                 <p class="subtitle">Create Your Account</p>
+                <div class="invite-banner" id="inviteBanner" hidden>
+                    <strong id="inviteBannerTitle">You've been invited to join as a Student</strong>
+                    <p id="inviteBannerText">Create your account below to accept your invitation.</p>
+                </div>
                 <form>
                         <label for="Name" class="name">Enter Full Name</label><br>
                         <input type="text" id="Name" name="Name" placeholder="Enter your name"><br><br>
