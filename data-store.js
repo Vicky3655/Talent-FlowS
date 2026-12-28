@@ -1,14 +1,5 @@
 /* ============================================================
    TALENT FLOW  |  data-store.js  (Supabase)
-   ------------------------------------------------------------
-   Reuses the Supabase client auth.js already created, via
-   window.TalentFlowAuth.supabase — so auth.js must load first,
-   same as before.
-
-   Exposes window.TalentFlowData with the exact same method
-   names/shapes as the old Firestore version, so courses.js,
-   instructor-assignments.js, and student-courses.js need no
-   changes at all.
    ============================================================ */
 
 const supabase = window.TalentFlowAuth.supabase;
@@ -72,16 +63,6 @@ async function updateCourseMaterials(courseId, materials) {
   if (error) throw error;
 }
 
-/* ── COURSE THUMBNAILS (Supabase Storage) ─────────────────────
-   Mirrors auth.js's uploadAvatar() — only the resulting public
-   URL gets stored on the course row (see courses.js's
-   submitCourse()), so a thumbnail an instructor picks from their
-   own computer shows up for every student browsing the catalog,
-   on any device, the same way an uploaded avatar does.
-
-   Run course-thumbnails-storage.sql once first in the Supabase
-   SQL editor — it creates the "course-thumbnails" bucket and the
-   policies this depends on. ─────────────────────────────────── */
 async function uploadCourseThumbnail(instructorId, fileOrDataUrl) {
   let fileBody = fileOrDataUrl;
   let contentType = 'image/jpeg';
@@ -108,11 +89,7 @@ async function uploadCourseThumbnail(instructorId, fileOrDataUrl) {
   return data.publicUrl;
 }
 
-/* ── STUDENT-FACING CATALOG ──────────────────────────────────
-   Published courses, joined with each instructor's public
-   name/photo from the public_profiles view — the Postgres
-   equivalent of the old publicProfiles mirror, except it's a
-   live view instead of a manually-synced copy. */
+/* ── STUDENT-FACING CATALOG ────────────────────────────────── */
 
 async function getPublishedCourses() {
   const { data: courses, error } = await supabase
@@ -208,13 +185,7 @@ async function updateSubmissions(assignmentId, submissions) {
   if (error) throw error;
 }
 
-/* ── STUDENTS, AGGREGATED FROM ENROLLMENTS ───────────────────
-   There's no dedicated "students" table — a student is just
-   anyone with a row in `enrollments` pointing at one of this
-   instructor's courses. This walks that path: instructor's
-   course ids → enrollments on those courses → distinct
-   students → their public profile + their grades across this
-   instructor's own assignments. */
+/* ── STUDENTS, AGGREGATED FROM ENROLLMENTS ─────────────────── */
 
 async function getStudentsForInstructor(instructorId) {
   const { data: courses, error: cErr } = await supabase
@@ -256,8 +227,6 @@ async function getStudentsForInstructor(instructorId) {
   const profileById = {};
   (profiles || []).forEach((p) => { profileById[p.id] = p; });
 
-  // Average grade per student, computed from this instructor's own
-  // assignments — the only place scores actually live.
   const assignments = await getAssignments(instructorId);
   const gradeStats = {};
   assignments.forEach((a) => {
@@ -282,19 +251,32 @@ async function getStudentsForInstructor(instructorId) {
       courseTitles: rec.courseIds.map((cid) => courseTitleById[cid]).filter(Boolean),
       grade: g && g.count ? Math.round(g.sum / g.count) : null,
       enrolledAt: rec.enrolledAt || null,
-      // Nothing in the schema tracks attendance/last-active yet, so
-      // these are honest neutral defaults rather than invented numbers.
       status: 'active',
       lastActive: null,
     };
   });
 }
 
-/* ── STUDENT-FACING ASSIGNMENTS ──────────────────────────────
-   Assignments are matched to a student by course title (the
-   same text-matching the rest of the app already relies on —
-   `assignments.course` and `enrollments.course_title` are both
-   plain text, not a foreign key). */
+/* ── STUDENT-FACING ASSIGNMENTS & FILE UPLOAD ───────────────── */
+
+async function uploadAssignmentFile(assignmentId, studentId, file) {
+  if (!file) throw new Error('No file selected.');
+  const safeName = (file.name || 'submission')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_');
+  const path = `${studentId}/${assignmentId}/${Date.now()}_${safeName}`;
+  const contentType = file.type || 'application/octet-stream';
+
+  const { error: uploadError } = await supabase.storage
+    .from('assignment-submissions')
+    .upload(path, file, { contentType, upsert: true });
+  if (uploadError) throw uploadError;
+
+  const { data } = supabase.storage
+    .from('assignment-submissions')
+    .getPublicUrl(path);
+  return data.publicUrl;
+}
 
 async function getAssignmentsForStudent(studentId) {
   const { data: enrollments, error: eErr } = await supabase
@@ -322,19 +304,6 @@ async function getAssignmentsForStudent(studentId) {
 }
 
 async function submitStudentAssignment(assignmentId, studentId, submission) {
-  // This goes through the submit_assignment() Postgres function rather
-  // than a plain table update. Submissions live as one JSONB array on
-  // the assignment row, and RLS can restrict which ROWS a policy
-  // covers but not which KEYS inside that array got touched — a
-  // client-side read-modify-write with a row-level "students can
-  // update their own assignment's submissions" policy would let a
-  // student overwrite the whole array, including handing themselves a
-  // score. The RPC runs with elevated rights but only ever touches the
-  // calling student's own entry and always resets score/feedback to
-  // blank, so submitting can never double as self-grading. `studentId`
-  // is kept in the signature for compatibility with existing callers,
-  // but the server derives the real student from the caller's own
-  // session, not from anything the client sends.
   const { data, error } = await supabase.rpc('submit_assignment', {
     p_assignment_id: assignmentId,
     p_text: submission.text || '',
@@ -350,6 +319,7 @@ window.TalentFlowData = {
   saveCourse,
   updateCourseMaterials,
   uploadCourseThumbnail,
+  uploadAssignmentFile,
   getPublishedCourses,
   getAssignments,
   saveAssignment,
