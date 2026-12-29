@@ -23,6 +23,7 @@ let currentUser = null;
 let pendingAvatarFile = null;
 
 const STUDENT_BRIDGE_KEY = "tf_student_profile";
+const NOTIF_PREFS_KEY = "tf_student_notif_prefs";
 
 function readStudentBridge() {
     try {
@@ -41,6 +42,24 @@ function writeStudentBridge(patch) {
         window.dispatchEvent(new CustomEvent("tf-profile-updated", { detail: { key: STUDENT_BRIDGE_KEY } }));
     } catch (err) {
         console.error("Could not write student profile bridge:", err);
+    }
+}
+
+function readNotificationPrefsBridge() {
+    try {
+        const raw = localStorage.getItem(NOTIF_PREFS_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+function writeNotificationPrefsBridge(notifPrefs) {
+    try {
+        localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(notifPrefs));
+        window.dispatchEvent(new CustomEvent("tf-settings-updated", { detail: { notifications: notifPrefs } }));
+    } catch (err) {
+        console.error("Could not write notification preferences bridge:", err);
     }
 }
 
@@ -100,7 +119,8 @@ function setVal(id, val) {
 
 function hydrateSettings() {
     const settings = auth?.getSettings?.() || {};
-    const notifications = settings.notifications || {};
+    const bridgedNotifs = readNotificationPrefsBridge() || {};
+    const notifications = { ...(settings.notifications || {}), ...bridgedNotifs };
 
     const langEl = document.getElementById("fieldLanguage");
     if (langEl) langEl.value = settings.language || "English";
@@ -110,6 +130,7 @@ function hydrateSettings() {
 
     setCheck("notifyEmail", notifications.email ?? true);
     setCheck("notifyAssignments", notifications.assignments ?? true);
+    setCheck("notifyMeetings", notifications.meetings ?? true);
     setCheck("notifyCourses", notifications.courses ?? true);
     setCheck("notifyPlatform", notifications.platform ?? false);
     setCheck("twoFactorToggle", settings.twoFactor ?? false);
@@ -285,17 +306,18 @@ async function handleSaveAccount() {
 
 /* ── SAVE NOTIFICATIONS ── */
 async function handleSaveNotifications() {
-    const prefs = {
-        notifications: {
-            email: document.getElementById("notifyEmail")?.checked ?? true,
-            assignments: document.getElementById("notifyAssignments")?.checked ?? true,
-            courses: document.getElementById("notifyCourses")?.checked ?? true,
-            platform: document.getElementById("notifyPlatform")?.checked ?? false,
-        }
+    const notifPrefs = {
+        email: document.getElementById("notifyEmail")?.checked ?? true,
+        assignments: document.getElementById("notifyAssignments")?.checked ?? true,
+        meetings: document.getElementById("notifyMeetings")?.checked ?? true,
+        courses: document.getElementById("notifyCourses")?.checked ?? true,
+        platform: document.getElementById("notifyPlatform")?.checked ?? false,
     };
 
+    writeNotificationPrefsBridge(notifPrefs);
+
     try {
-        await auth?.saveSettings?.(prefs);
+        await auth?.saveSettings?.({ notifications: notifPrefs });
         showToast("notificationsToast", "Preferences saved.", "var(--text-success)");
     } catch (err) {
         console.error("Save notifications error:", err);
@@ -388,6 +410,7 @@ function handleDeleteAccount() {
     localStorage.removeItem("userProfile");
     localStorage.removeItem("talentFlowSettings");
     localStorage.removeItem(STUDENT_BRIDGE_KEY);
+    localStorage.removeItem(NOTIF_PREFS_KEY);
     window.location.href = "login.html";
 }
 
