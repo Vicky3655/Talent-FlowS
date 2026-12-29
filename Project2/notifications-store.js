@@ -1,24 +1,13 @@
 /* ============================================================
    TALENT FLOW  |  student-notifications-store.js  (Supabase)
    ------------------------------------------------------------
-   The student-side mirror of notifications-store.js. That file
-   carries "a student did something" to the instructor; this one
-   carries "your instructor did something" to the student:
+   Carries instructor actions to the student:
+     - Zoom / Google Meet scheduled        (meeting_scheduled)
+     - New assignment published            (assignment_created)
+     - Added to a course by an instructor  (enrolled_by_instructor)
 
-     - a Google Meet the instructor scheduled   (meeting_scheduled)
-     - being added to a course by the instructor (enrolled_by_instructor)
-
-   It is deliberately READ-ONLY. Rows in student_notifications are
-   created on the server — the schedule_meeting() and
-   enroll_students_by_instructor() functions in
-   notification-triggers-and-rpcs.sql decide who is notified — so
-   there is nothing here a browser could call to forge or spam an
-   alert. A student can only read their own rows and mark them read
-   (enforced by row-level security, not by trusting this file).
-
-   Reuses the Supabase client auth.js already created via
-   window.TalentFlowAuth.supabase, resolved lazily on every call so
-   script load order doesn't matter.
+   Read-only for the client: rows are created server-side by
+   database triggers & RPCs in notification-triggers-and-rpcs.sql.
    ============================================================ */
 (function () {
     'use strict';
@@ -41,6 +30,9 @@
             meetLink: r.meet_link || '',
             scheduledAt: r.scheduled_at,
             durationMinutes: r.duration_minutes,
+            assignmentId: r.assignment_id || null,
+            assignmentTitle: r.assignment_title || '',
+            dueDate: r.due_date || null,
             message: r.message,
             read: r.read,
             createdAt: r.created_at,
@@ -60,8 +52,6 @@
         return (data || []).map(mapRow);
     }
 
-    // Exact count (not "how many of the latest 30 are unread"), so the
-    // badge is right even if someone has a big backlog.
     async function getMyUnreadCount(studentId) {
         const supabase = getSupabase();
         if (!supabase || !studentId) return 0;
@@ -85,11 +75,6 @@
         if (error) console.error('Marking notifications read failed:', error);
     }
 
-    // Opens a WebSocket channel (Supabase Realtime) that fires onInsert the
-    // instant a notification row for this student lands. onStatus receives
-    // the connection state ('SUBSCRIBED', 'CHANNEL_ERROR', 'TIMED_OUT',
-    // 'CLOSED') so student-notifications-ui.js can fall back to polling
-    // whenever the socket isn't healthy.
     function subscribe(studentId, onInsert, onStatus) {
         const supabase = getSupabase();
         if (!supabase || !studentId || typeof onInsert !== 'function') return () => {};
