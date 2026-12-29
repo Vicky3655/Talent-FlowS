@@ -204,8 +204,8 @@
                         </div>
                         <div class="toggle-row">
                             <div>
-                                <p class="toggle-label">Assignment due reminders</p>
-                                <p class="toggle-desc">Get notified before assignment due dates</p>
+                                <p class="toggle-label">Assignment notifications &amp; reminders</p>
+                                <p class="toggle-desc">Get notified about new assignments and upcoming due dates</p>
                             </div>
                             <label class="toggle-switch">
                                 <input type="checkbox" id="notifyAssignments" checked>
@@ -214,8 +214,18 @@
                         </div>
                         <div class="toggle-row">
                             <div>
+                                <p class="toggle-label">Live meeting alerts (Google Meet &amp; Zoom)</p>
+                                <p class="toggle-desc">Get notified on your dashboard and bell when an instructor schedules a session</p>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="notifyMeetings" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div>
                                 <p class="toggle-label">Course announcements</p>
-                                <p class="toggle-desc">Receive new material updates from instructors</p>
+                                <p class="toggle-desc">Receive new material and enrollment updates from instructors</p>
                             </div>
                             <label class="toggle-switch">
                                 <input type="checkbox" id="notifyCourses" checked>
@@ -313,5 +323,7 @@
     </div>
 </main>
 
+<script src="student-notifications-store.js"></script>
+<script src="student-notifications-ui.js"></script>
 </body>
 </html>
