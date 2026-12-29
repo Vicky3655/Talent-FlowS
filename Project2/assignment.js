@@ -31,7 +31,6 @@ function escapeHtml(str) {
 /* ── STATE ── */
 let ASSIGNMENTS = [];
 let currentStudentId = null;
-let notifications = [];
 let activeFilter  = 'all';
 let activeSearch  = '';
 let currentSubmitId = null;
@@ -382,13 +381,6 @@ async function handleSubmit() {
         renderCards();
         showToast(`"${a.title}" submitted successfully.`, 'success');
 
-        addNotification({
-            type: 'submit',
-            title: 'Assignment submitted',
-            text: `"${a.title}" is now waiting on your instructor to grade it.`,
-            time: 'Just now',
-        });
-
         notifyInstructorOfSubmission(a);
     } catch (err) {
         console.error('Submitting assignment failed:', err);
@@ -431,37 +423,6 @@ function closeGradeModal() {
     document.getElementById('gradeModal').classList.remove('open');
 }
 
-/* ── Notifications ── */
-function addNotification(n) {
-    notifications.unshift({ ...n, id: Date.now(), unread: true });
-    renderNotifications();
-}
-
-function renderNotifications() {
-    const list  = document.getElementById('notifList');
-    const badge = document.getElementById('notifBadge');
-    const unread = notifications.filter(n => n.unread).length;
-
-    badge.textContent = unread;
-    badge.setAttribute('data-count', unread);
-
-    if (notifications.length === 0) {
-        list.innerHTML = '<p class="np-empty">No notifications yet</p>';
-        return;
-    }
-
-    list.innerHTML = notifications.map(n => `
-        <div class="np-item ${n.unread ? 'unread' : ''}">
-            <div class="np-dot ${n.type}" aria-hidden="true"></div>
-            <div class="np-body">
-                <p class="np-title">${escapeHtml(n.title)}</p>
-                <p class="np-text">${escapeHtml(n.text)}</p>
-                <p class="np-time">${escapeHtml(n.time)}</p>
-            </div>
-        </div>
-    `).join('');
-}
-
 /* ── Toast ── */
 function showToast(msg, type = 'success') {
     const icons = {
@@ -491,40 +452,20 @@ function setFilter(f) {
     renderCards();
 }
 
-/* ── Nav pop-ups ── */
+/* ── Profile pop-up (notification bell is owned by student-notifications-ui.js) ── */
 function setupNavPopups() {
     const avatarBtn    = document.getElementById('avatarBtn');
     const profilePopup = document.getElementById('profilePopup');
-    const notifBtn     = document.getElementById('notifBtn');
-    const notifPanel   = document.getElementById('notifPanel');
-    const clearNotifs  = document.getElementById('clearNotifs');
 
     if (avatarBtn && profilePopup) {
         avatarBtn.addEventListener('click', e => {
             e.stopPropagation();
             profilePopup.classList.toggle('open');
-            notifPanel?.classList.remove('open');
-        });
-    }
-
-    if (notifBtn && notifPanel) {
-        notifBtn.addEventListener('click', e => {
-            e.stopPropagation();
-            notifPanel.classList.toggle('open');
-            profilePopup?.classList.remove('open');
-            notifications.forEach(n => { n.unread = false; });
-            renderNotifications();
         });
     }
 
     document.addEventListener('click', () => {
         profilePopup?.classList.remove('open');
-        notifPanel?.classList.remove('open');
-    });
-
-    clearNotifs?.addEventListener('click', () => {
-        notifications = [];
-        renderNotifications();
     });
 }
 
@@ -563,6 +504,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
+    // Live-refresh assignment list when an assignment notification arrives
+    window.addEventListener('tf:student-notification', (e) => {
+        const latest = (e.detail && e.detail.items) || [];
+        if (latest.some(n => n.type === 'assignment_created') && currentStudentId) {
+            loadAssignments().then(() => {
+                updateChips();
+                renderCards();
+            }).catch(err => console.error('Live assignment reload failed:', err));
+        }
+    });
+
     const auth = await waitForTalentFlowAuth();
     if (!auth) {
         hasLoadError = true;
@@ -582,4 +534,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentStudentId = user.uid;
 
     await fetchAndRender();
-})
+});
