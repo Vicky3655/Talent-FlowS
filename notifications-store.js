@@ -5,26 +5,9 @@
    bell and the red unread dots on the Courses / Assignments /
    Students sidebar icons.
 
-   Reuses the Supabase client auth.js already created, via
-   window.TalentFlowAuth.supabase — same pattern as data-store.js.
-   Every call resolves the client lazily (instead of caching it
-   at the top of the file) so this still works no matter what
-   order auth.js and this script finish loading in.
-
-   Producers (student-side pages — Project2/courses.js when a
-   student enrolls or opens a course's materials, and
-   Project2/assignment.js when a student submits) call the
-   notify*() helpers below.
-
-   Consumers (instructor-side pages, see notifications-ui.js)
-   call getRecent / getForCourse / getUnreadSummary / markAllRead
-   / markCategoryRead, and can subscribeToInstructor() for
-   realtime updates so the bell and dots update live without a
-   page refresh.
-
-   Run notifications-schema.sql once in the Supabase SQL editor
-   before any of this will work — that's what creates the table,
-   its indexes, and its Row Level Security policies.
+   Enrollment and assignment-submission notifications are created
+   SERVER-SIDE (notification-triggers-and-rpcs.sql) so they can
+   never be lost or duplicated.
    ============================================================ */
 (function () {
     'use strict';
@@ -52,13 +35,6 @@
         };
     }
 
-    /* ── Who is the student making this call? ──────────────────
-       Prefers the fuller profile profile.js/settings.js already
-       cache in localStorage (real name + real avatar); falls back
-       to the basic Supabase auth user object so a notification is
-       never silently skipped just because the profile bridge is
-       empty (e.g. right after registering, before student-profile
-       .html has ever been saved). ───────────────────────────── */
     function resolveStudentIdentity() {
         let bridge = {};
         try {
@@ -103,20 +79,12 @@
             if (error) throw error;
             return data ? mapRow(data) : null;
         } catch (err) {
-            // A notification failing to save should never block the
-            // student's actual action (enrolling, submitting, etc.) —
-            // just log it and move on.
             console.error('Could not create notification:', err);
             return null;
         }
     }
 
-    // Enrollment alerts are now created SERVER-SIDE by the
-    // trg_notify_instructor_on_enrollment trigger (notification-triggers-and-rpcs.sql),
-    // which covers every way a student can end up enrolled — catalog "Enroll
-    // Now", redeeming an invite link, anything — and can't be lost to a closed
-    // tab. Kept as a harmless no-op so a page that still calls it can't create
-    // a duplicate next to the trigger's row.
+    // Created server-side by trg_notify_instructor_on_enrollment
     function notifyEnrollment() {
         return Promise.resolve(null);
     }
@@ -130,13 +98,9 @@
         });
     }
 
-    function notifySubmission({ instructorId, studentId, studentName, studentAvatar, courseId, courseTitle, assignmentId, assignmentTitle }) {
-        return createNotification({
-            instructorId, studentId, studentName, studentAvatar, courseId, courseTitle, assignmentId, assignmentTitle,
-            type: 'submission',
-            categories: ['assignment'],
-            message: `${studentName || 'A student'} submitted "${assignmentTitle || 'an assignment'}"${courseTitle ? ` in ${courseTitle}` : ''}`,
-        });
+    // Created server-side by submit_assignment() RPC
+    function notifySubmission() {
+        return Promise.resolve(null);
     }
 
     async function getRecent(instructorId, limit = 30) {
@@ -211,11 +175,6 @@
         if (error) console.error(`Marking "${category}" notifications read failed:`, error);
     }
 
-    // Opens a WebSocket channel (Supabase Realtime) that fires onInsert the
-    // moment a notification row for this instructor lands. onStatus receives
-    // the connection state ('SUBSCRIBED', 'CHANNEL_ERROR', 'TIMED_OUT',
-    // 'CLOSED') — notifications-ui.js uses it to poll as a safety net
-    // whenever the socket isn't healthy.
     function subscribeToInstructor(instructorId, onInsert, onStatus) {
         const supabase = getSupabase();
         if (!supabase || !instructorId || typeof onInsert !== 'function') return () => {};
