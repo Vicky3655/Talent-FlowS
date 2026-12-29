@@ -124,6 +124,79 @@ function daysUntil(dateStr) {
     return Math.round((due - now) / 86400000);
 }
 
+// ── GOOGLE MEET / ZOOM DASHBOARD BANNER ───
+
+function isValidMeetingUrl(url) {
+    return /^https:\/\/([a-z0-9-]+\.)?(zoom\.us|meet\.google\.com)\/\S+$/i.test(String(url || ''));
+}
+
+function isMeetingActive(n) {
+    if (!n.scheduledAt) return true;
+    const end = new Date(n.scheduledAt).getTime() + ((n.durationMinutes || 60) + 15) * 60000;
+    return Date.now() <= end;
+}
+
+function renderMeetAlertTab(notifications) {
+    const tab    = document.getElementById('meetAlertTab');
+    const title  = document.getElementById('meetTabTitle');
+    const meta   = document.getElementById('meetTabMeta');
+    const join   = document.getElementById('meetTabJoin');
+    const redDot = document.getElementById('meetRedDot');
+    if (!tab) return;
+
+    const prefs = window.TalentFlowStudentNotifications?.getNotificationPrefs?.();
+    if (prefs && prefs.meetings === false) {
+        tab.style.display = 'none';
+        return;
+    }
+
+    const upcoming = (notifications || [])
+        .filter(n => n.type === 'meeting_scheduled' && isValidMeetingUrl(n.meetLink) && isMeetingActive(n))
+        .sort((a, b) => new Date(a.scheduledAt || a.createdAt) - new Date(b.scheduledAt || b.createdAt));
+
+    if (!upcoming.length) {
+        tab.style.display = 'none';
+        return;
+    }
+
+    const next = upcoming[0];
+    const isZoom = /zoom\.us/i.test(next.meetLink);
+    const when = next.scheduledAt
+        ? new Date(next.scheduledAt).toLocaleString(undefined, {
+            weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+        })
+        : 'Starting soon';
+    const extra = upcoming.length > 1 ? ` · +${upcoming.length - 1} more scheduled` : '';
+
+    title.textContent = next.message || `Live session · ${next.courseTitle || 'Course'}`;
+    meta.textContent  = `${when}${next.durationMinutes ? ` · ${next.durationMinutes} min` : ''}${extra}`;
+    join.href         = next.meetLink;
+    join.textContent  = isZoom ? 'Join Zoom' : 'Join Google Meet';
+
+    if (redDot) {
+        redDot.classList.toggle('is-read', Boolean(next.read));
+    }
+
+    join.onclick = () => {
+        if (window.TalentFlowStudentNotifications && currentStudentId && !next.read) {
+            window.TalentFlowStudentNotifications.markOneRead(currentStudentId, next.id);
+            redDot?.classList.add('is-read');
+        }
+    };
+
+    tab.style.display = 'flex';
+}
+
+async function refreshMeetAlertTab() {
+    if (!window.TalentFlowStudentNotifications || !currentStudentId) return;
+    try {
+        const list = await window.TalentFlowStudentNotifications.getMyNotifications(currentStudentId, 20);
+        renderMeetAlertTab(list);
+    } catch (err) {
+        console.error('Could not load scheduled meetings:', err);
+    }
+}
+
 // ── LOAD REAL DATA ────────────────────────
 
 async function loadAssignmentsAndDeadlines() {
@@ -210,6 +283,8 @@ async function bootStudentDashboard() {
     if (!user) return;
     currentStudentId = user.uid;
 
+    refreshMeetAlertTab();
+
     let coursesError = false;
     try {
         const enrollments = await cachedAuth.listMyEnrollments();
@@ -268,6 +343,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     initModal();
     initNav();
     initWelcomeDismiss();
+
+    // Keep the Google Meet banner and Assignments list live-synced
+    window.addEventListener('tf:student-notification', async (e) => {
+        const items = (e.detail && e.detail.items) || [];
+        renderMeetAlertTab(items);
+
+        if (currentStudentId && items.some(n => n.type === 'assignment_created')) {
+            try {
+                const result = await loadAssignmentsAndDeadlines();
+                setStat('Assignments done', result.gradedCount);
+                setStat('Assignments pending', ASSIGNMENTS.pending.length);
+                setStat('Average grade', result.avgGrade, '%');
+                initQuickStats();
+                renderAssignments(currentTab);
+                renderDeadlines();
+            } catch (err) {
+                console.error('Live assignment update failed:', err);
+            }
+        }
+    });
+
+    window.addEventListener('tf-settings-updated', refreshMeetAlertTab);
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'tf_student_notif_prefs' || e.key === 'talentFlowSettings') {
+            refreshMeetAlertTab();
+        }
+    });
+
     await bootStudentDashboard();
 });
 
@@ -509,7 +612,7 @@ function showToast(msg) {
     }, 3000);
 }
 
-// ── NAV ───────────────────────────────────
+// ── NAV (notification bell is owned by student-notifications-ui.js) ──
 
 function initNav() {
     const avatarBtn = document.getElementById('avatarBtn');
@@ -521,9 +624,6 @@ function initNav() {
         });
         document.addEventListener('click', () => popup.classList.remove('open'));
     }
-
-    const notifBtn = document.getElementById('notifBtn');
-    if (notifBtn) notifBtn.addEventListener('click', () => showToast('No new notifications.'));
 
     const hamburger = document.getElementById('hamburgerBtn');
     const sidebar   = document.getElementById('sidebar');
