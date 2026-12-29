@@ -1,18 +1,15 @@
 /* ============================================================
    TALENT FLOW  |  student-notifications-ui.js
    ------------------------------------------------------------
-   Student notification bell controller. Include (after auth.js
-   and student-notifications-store.js) on every student page.
-
-   Handles:
-     - Zoom & Google Meet scheduled sessions (with Join button)
-     - Newly published assignments (with due date & View link)
-     - Instructor enrollments
+   Student notification bell + blue sidebar unread red dots,
+   synced with Settings -> Notification preferences.
+   Include (after auth.js and student-notifications-store.js)
+   on every student page: student-dashboard.html, assignment.html,
+   courses.html, settings.html.
    ============================================================ */
 (function () {
     'use strict';
 
-    // Override before this script loads via window.TalentFlowLiveConfig = { assignmentsUrl: '...' }
     const CFG = Object.assign(
         {
             pollMs: 20000,
@@ -24,6 +21,12 @@
         },
         window.TalentFlowLiveConfig || {}
     );
+
+    const SIDEBAR_TYPE_MAP = [
+        { suffixes: ['student-dashboard.html'], type: 'meeting_scheduled' },
+        { suffixes: ['assignment.html', 'student-assignment.html'], type: 'assignment_created' },
+        { suffixes: ['courses.html'], type: 'enrolled_by_instructor' },
+    ];
 
     function waitFor(getter, timeoutMs = 8000) {
         if (getter()) return Promise.resolve(getter());
@@ -59,7 +62,6 @@
     function formatWhen(iso, minutes) {
         if (!iso) return '';
         const str = String(iso).trim();
-        // Date-only values (e.g. "2026-12-30") shouldn't shift to a random local time
         if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
             const [y, m, d] = str.split('-').map(Number);
             const dateOnly = new Date(y, m - 1, d);
@@ -76,7 +78,7 @@
     }
 
     function meetingProviderLabel(url) {
-        return /zoom\.us/i.test(String(url || '')) ? 'Join Zoom' : 'Join meeting';
+        return /zoom\.us/i.test(String(url || '')) ? 'Join Zoom' : 'Join Google Meet';
     }
 
     function meetingHasEnded(n) {
@@ -96,6 +98,17 @@
         const style = document.createElement('style');
         style.id = 'tf-sn-styles';
         style.textContent = `
+.sidebar-link { position: relative; }
+.tf-sn-dot {
+    position: absolute; top: 6px; right: 6px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #EF4444; border: 2px solid #2563EB;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.35);
+    display: none; pointer-events: none;
+}
+.sidebar-link.tf-has-dot .tf-sn-dot { display: block; animation: tfSnPop .35s ease; }
+@media (max-width: 768px) { .tf-sn-dot { top: 4px; right: 14px; } }
+
 .tf-sn-badge {
     position: absolute; top: -4px; right: -4px;
     background: #EF4444; color: #fff;
@@ -128,6 +141,7 @@
 .tf-sn-item {
     display: flex; gap: 12px; padding: 13px 16px;
     border-bottom: 1px solid #F1F5F9; align-items: flex-start;
+    border-radius: 8px;
 }
 .tf-sn-item:last-child { border-bottom: none; }
 .tf-sn-item.unread { background: #EFF6FF; }
@@ -185,7 +199,7 @@
     .tf-sn-toast { width: 100%; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .tf-sn-toast, .tf-sn-badge.tf-sn-pop { animation: none; }
+    .tf-sn-toast, .tf-sn-badge.tf-sn-pop, .sidebar-link.tf-has-dot .tf-sn-dot { animation: none; }
 }
         `;
         document.head.appendChild(style);
@@ -236,6 +250,26 @@
         return { panel, list, clearBtn, backdrop, created };
     }
 
+    function applySidebarDots(items) {
+        const unreadTypes = new Set(
+            (items || []).filter((n) => !n.read).map((n) => n.type)
+        );
+        document.querySelectorAll('.sidebar-link[href]').forEach((link) => {
+            const href = (link.getAttribute('href') || '').toLowerCase();
+            const mapping = SIDEBAR_TYPE_MAP.find((m) =>
+                m.suffixes.some((s) => href.endsWith(s))
+            );
+            if (!mapping) return;
+
+            if (!link.querySelector(':scope > .tf-sn-dot')) {
+                const dot = document.createElement('span');
+                dot.className = 'tf-sn-dot';
+                link.appendChild(dot);
+            }
+            link.classList.toggle('tf-has-dot', unreadTypes.has(mapping.type));
+        });
+    }
+
     function iconFor(n) {
         if (n.instructorAvatar) return `<img src="${escapeHtml(n.instructorAvatar)}" alt="">`;
         if (n.type === 'meeting_scheduled') return ICON.video;
@@ -246,6 +280,7 @@
     function renderItem(n, highlight) {
         const isMeeting = n.type === 'meeting_scheduled';
         const isAssignment = n.type === 'assignment_created';
+        const onAssignmentsPage = (window.location.pathname || '').toLowerCase().endsWith('assignment.html');
 
         let subline = '';
         if (isMeeting && n.scheduledAt) {
@@ -259,7 +294,7 @@
             action = meetingHasEnded(n)
                 ? '<span class="tf-sn-ended">This meeting has ended</span>'
                 : `<a class="tf-sn-join" href="${escapeHtml(n.meetLink)}" target="_blank" rel="noopener noreferrer">${ICON.video} ${meetingProviderLabel(n.meetLink)}</a>`;
-        } else if (isAssignment && CFG.assignmentsUrl) {
+        } else if (isAssignment && CFG.assignmentsUrl && !onAssignmentsPage) {
             action = `<a class="tf-sn-join" href="${escapeHtml(CFG.assignmentsUrl)}">${ICON.assignment} View assignment</a>`;
         }
 
@@ -329,8 +364,7 @@
         if (!user) return;
 
         const bell = ensureBellDom();
-        if (!bell) return;
-        const panel = ensurePanelDom();
+        const panel = bell ? ensurePanelDom() : null;
         const profilePopup = document.getElementById('profilePopup');
         const baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, '');
 
@@ -343,10 +377,11 @@
         let lastRefreshAt = 0;
         let refreshing = false, again = false, debounceTimer = null;
 
-        const isOpen = () => panel.panel.classList.contains('open');
+        const isOpen = () => Boolean(panel && panel.panel.classList.contains('open'));
 
         function render() {
-            if (!panel.list) return;
+            applySidebarDots(items);
+            if (!panel || !panel.list) return;
             if (!items.length) {
                 panel.list.innerHTML = '<p class="tf-sn-empty np-empty">No notifications yet</p>';
                 return;
@@ -358,19 +393,22 @@
 
         function renderBadge(prevCount) {
             const show = unreadCount > 0;
-            bell.badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
-            bell.badge.setAttribute('data-count', String(unreadCount));
-            bell.badge.classList.toggle('hidden', !show);
-            bell.badge.style.display = show ? 'flex' : 'none';
-            if (show && unreadCount > prevCount) {
-                bell.badge.classList.remove('tf-sn-pop');
-                void bell.badge.offsetWidth;
-                bell.badge.classList.add('tf-sn-pop');
+            if (bell) {
+                bell.badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+                bell.badge.setAttribute('data-count', String(unreadCount));
+                bell.badge.classList.toggle('hidden', !show);
+                bell.badge.style.display = show ? 'flex' : 'none';
+                if (show && unreadCount > prevCount) {
+                    bell.badge.classList.remove('tf-sn-pop');
+                    void bell.badge.offsetWidth;
+                    bell.badge.classList.add('tf-sn-pop');
+                }
             }
             document.title = (show ? `(${unreadCount > 9 ? '9+' : unreadCount}) ` : '') + baseTitle;
         }
 
         function open() {
+            if (!panel) return;
             if (profilePopup) profilePopup.classList.remove('open');
             items.filter((n) => !n.read).forEach((n) => highlightIds.add(n.id));
             panel.panel.classList.add('open');
@@ -380,12 +418,14 @@
                 const prev = unreadCount;
                 unreadCount = 0;
                 items = items.map((n) => ({ ...n, read: true }));
+                render();
                 renderBadge(prev);
                 store.markAllRead(user.uid);
             }
         }
 
         function close() {
+            if (!panel) return;
             panel.panel.classList.remove('open');
             panel.backdrop?.classList.remove('open');
             highlightIds.clear();
@@ -420,6 +460,10 @@
             render();
             renderBadge(prev);
             announceArrivals(latest);
+
+            window.dispatchEvent(new CustomEvent('tf:student-notification', {
+                detail: { items: latest },
+            }));
         }
 
         async function refresh() {
@@ -440,27 +484,37 @@
 
         await refresh();
 
-        bell.btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-            if (isOpen()) close(); else open();
-        }, true);
+        if (bell && panel) {
+            bell.btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                if (isOpen()) close(); else open();
+            }, true);
 
-        panel.backdrop?.addEventListener('click', close);
-        panel.clearBtn?.addEventListener('click', async () => {
-            highlightIds.clear();
-            const prev = unreadCount;
-            unreadCount = 0;
-            items = items.map((n) => ({ ...n, read: true }));
-            render(); renderBadge(prev);
-            await store.markAllRead(user.uid);
+            panel.backdrop?.addEventListener('click', close);
+            panel.clearBtn?.addEventListener('click', async () => {
+                highlightIds.clear();
+                const prev = unreadCount;
+                unreadCount = 0;
+                items = items.map((n) => ({ ...n, read: true }));
+                render(); renderBadge(prev);
+                await store.markAllRead(user.uid);
+            });
+            document.addEventListener('click', (e) => {
+                if (!isOpen()) return;
+                if (panel.panel.contains(e.target) || bell.btn.contains(e.target)) return;
+                close();
+            });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
+        }
+
+        // Sync immediately when student toggles notification preferences in Settings
+        window.addEventListener('tf-settings-updated', scheduleRefresh);
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'tf_student_notif_prefs' || e.key === 'talentFlowSettings') {
+                scheduleRefresh();
+            }
         });
-        document.addEventListener('click', (e) => {
-            if (!isOpen()) return;
-            if (panel.panel.contains(e.target) || bell.btn.contains(e.target)) return;
-            close();
-        });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
 
         store.subscribe(
             user.uid,
