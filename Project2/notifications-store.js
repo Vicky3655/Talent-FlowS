@@ -1,19 +1,46 @@
 /* ============================================================
    TALENT FLOW  |  student-notifications-store.js  (Supabase)
-   ------------------------------------------------------------
-   Carries instructor actions to the student:
-     - Zoom / Google Meet scheduled        (meeting_scheduled)
-     - New assignment published            (assignment_created)
-     - Added to a course by an instructor  (enrolled_by_instructor)
-
-   Read-only for the client: rows are created server-side by
-   database triggers & RPCs in notification-triggers-and-rpcs.sql.
    ============================================================ */
 (function () {
     'use strict';
 
+    const NOTIF_PREFS_KEY = 'tf_student_notif_prefs';
+
     function getSupabase() {
         return window.TalentFlowAuth && window.TalentFlowAuth.supabase;
+    }
+
+    function getNotificationPrefs() {
+        const defaults = {
+            email: true,
+            assignments: true,
+            meetings: true,
+            courses: true,
+            platform: false,
+        };
+
+        let fromAuth = {};
+        try {
+            const s = window.TalentFlowAuth && window.TalentFlowAuth.getSettings && window.TalentFlowAuth.getSettings();
+            if (s && s.notifications) fromAuth = s.notifications;
+        } catch (err) {}
+
+        let fromBridge = {};
+        try {
+            const raw = localStorage.getItem(NOTIF_PREFS_KEY);
+            if (raw) fromBridge = JSON.parse(raw) || {};
+        } catch (err) {}
+
+        return { ...defaults, ...fromAuth, ...fromBridge };
+    }
+
+    function getEnabledTypes(prefs = getNotificationPrefs()) {
+        const types = [];
+        if (prefs.meetings) types.push('meeting_scheduled');
+        if (prefs.assignments) types.push('assignment_created');
+        if (prefs.courses) types.push('enrolled_by_instructor', 'course_announcement');
+        if (prefs.platform) types.push('platform_update');
+        return types;
     }
 
     function mapRow(r) {
@@ -42,10 +69,15 @@
     async function getMyNotifications(studentId, limit = 30) {
         const supabase = getSupabase();
         if (!supabase || !studentId) return [];
+
+        const enabledTypes = getEnabledTypes();
+        if (!enabledTypes.length) return [];
+
         const { data, error } = await supabase
             .from('student_notifications')
             .select('*')
             .eq('student_id', studentId)
+            .in('type', enabledTypes)
             .order('created_at', { ascending: false })
             .limit(limit);
         if (error) { console.error('Loading notifications failed:', error); return []; }
@@ -55,11 +87,16 @@
     async function getMyUnreadCount(studentId) {
         const supabase = getSupabase();
         if (!supabase || !studentId) return 0;
+
+        const enabledTypes = getEnabledTypes();
+        if (!enabledTypes.length) return 0;
+
         const { count, error } = await supabase
             .from('student_notifications')
             .select('id', { count: 'exact', head: true })
             .eq('student_id', studentId)
-            .eq('read', false);
+            .eq('read', false)
+            .in('type', enabledTypes);
         if (error) { console.error('Loading unread count failed:', error); return 0; }
         return count || 0;
     }
@@ -75,6 +112,18 @@
         if (error) console.error('Marking notifications read failed:', error);
     }
 
+    async function markOneRead(studentId, notificationId) {
+        const supabase = getSupabase();
+        if (!supabase || !studentId || !notificationId) return;
+        const { error } = await supabase
+            .from('student_notifications')
+            .update({ read: true })
+            .eq('student_id', studentId)
+            .eq('id', notificationId)
+            .eq('read', false);
+        if (error) console.error('Marking notification read failed:', error);
+    }
+
     function subscribe(studentId, onInsert, onStatus) {
         const supabase = getSupabase();
         if (!supabase || !studentId || typeof onInsert !== 'function') return () => {};
@@ -86,7 +135,13 @@
                 schema: 'public',
                 table: 'student_notifications',
                 filter: `student_id=eq.${studentId}`,
-            }, (payload) => onInsert(mapRow(payload.new)))
+            }, (payload) => {
+                const mapped = mapRow(payload.new);
+                const enabledTypes = getEnabledTypes();
+                if (enabledTypes.includes(mapped.type)) {
+                    onInsert(mapped);
+                }
+            })
             .subscribe((status) => {
                 if (typeof onStatus === 'function') onStatus(status);
             });
@@ -95,9 +150,12 @@
     }
 
     window.TalentFlowStudentNotifications = {
+        getNotificationPrefs,
+        getEnabledTypes,
         getMyNotifications,
         getMyUnreadCount,
         markAllRead,
+        markOneRead,
         subscribe,
     };
 })();
