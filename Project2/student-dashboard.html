@@ -133,6 +133,25 @@
             </div>
         </div>
 
+        <!-- ── GOOGLE MEET / ZOOM NOTIFICATION TAB ── -->
+        <div class="meet-alert-tab" id="meetAlertTab" style="display:none" role="region" aria-label="Scheduled live session">
+            <div class="mat-left">
+                <div class="mat-icon">
+                    <span class="meet-red-dot" id="meetRedDot" aria-hidden="true"></span>
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15.75 10.5 19.5 7.5v9l-3.75-3M4.5 6.75h9A1.5 1.5 0 0 1 15 8.25v7.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 15.75v-7.5a1.5 1.5 0 0 1 1.5-1.5Z"/>
+                    </svg>
+                </div>
+                <div class="mat-body">
+                    <p class="mat-title" id="meetTabTitle">Upcoming live session</p>
+                    <p class="mat-meta" id="meetTabMeta"></p>
+                </div>
+            </div>
+            <div class="mat-actions">
+                <a class="mat-join-btn" id="meetTabJoin" href="#" target="_blank" rel="noopener noreferrer">Join meeting</a>
+            </div>
+        </div>
+
         <!-- ── QUICK STATS ── -->
         <div class="quick-stats" id="quickStats">
 
@@ -252,6 +271,8 @@
     </div>
 </div>
 
+<script src="notifications-store.js"></script>
+<script src="student-notifications-ui.js"></script>
 <script src="student-dashboard.js"></script>
 </body>
 </html>
