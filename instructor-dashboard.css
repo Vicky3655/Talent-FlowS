@@ -1682,20 +1682,28 @@ nav::after {
     }
     .logo span { font-size: 16px; line-height: 24px; }
     .nav-role, .nav-center { display: none !important; }
+    .nav-right { gap: var(--spacing-50) !important; }
     .hamburger-btn { display: flex !important; }
 
-    .nav-icon-btn,
-    .avatar-wrap {
+    .nav-icon-btn {
+        width: 44px;
+        height: 44px;
         min-width: 44px;
         min-height: 44px;
+    }
+    .avatar-wrap {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
     }
     .avatar-wrap img {
         width: 36px;
         height: 36px;
     }
     .online-dot {
-        bottom: 4px;
-        right: 4px;
+        bottom: 0;
+        right: 0;
     }
 
     .sidebar {
