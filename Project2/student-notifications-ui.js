@@ -1,38 +1,27 @@
 /* ============================================================
    TALENT FLOW  |  student-notifications-ui.js
    ------------------------------------------------------------
-   The student's notification bell. Include it (after auth.js and
-   student-notifications-store.js) on every student page: the course
-   catalog, assignments, and dashboard.
+   Student notification bell controller. Include (after auth.js
+   and student-notifications-store.js) on every student page.
 
-   What shows up here: a Google Meet your instructor scheduled
-   (with a Join button and the time in YOUR timezone), or being
-   added to a course.
-
-   It progressively enhances the bell these pages already have
-   (#notifBtn / #notifBadge / #notifPanel / #notifList / #clearNotifs)
-   and builds a panel from scratch on pages that only had a bare
-   icon (the dashboard). It OWNS the bell: courses.js / assignment.js
-   no longer attach their own handlers to it.
-
-   LIVE UPDATES — how an alert reaches an open page with no reload:
-     1. WebSocket (Supabase Realtime): the instant the schedule_meeting()
-        database function writes the student's row, the server pushes it.
-     2. Polling safety net: if the socket isn't connected it re-checks
-        every few seconds instead; while the socket is healthy it only
-        does a slow "did we miss anything" check.
-     3. Catch-up on focus: returning to the tab, or regaining network,
-        refreshes immediately.
-   All three funnel into one debounced refresh(), and refresh() alone
-   decides what's NEW — so an alert is announced exactly once however
-   many paths delivered it.
+   Handles:
+     - Zoom & Google Meet scheduled sessions (with Join button)
+     - Newly published assignments (with due date & View link)
+     - Instructor enrollments
    ============================================================ */
 (function () {
     'use strict';
 
-    // Override before this script loads with window.TalentFlowLiveConfig = { pollMs: … }
+    // Override before this script loads via window.TalentFlowLiveConfig = { assignmentsUrl: '...' }
     const CFG = Object.assign(
-        { pollMs: 20000, staleMs: 60000, toastMs: 8000, debounceMs: 250, graceMinutes: 15 },
+        {
+            pollMs: 20000,
+            staleMs: 60000,
+            toastMs: 8000,
+            debounceMs: 250,
+            graceMinutes: 15,
+            assignmentsUrl: 'assignment.html',
+        },
         window.TalentFlowLiveConfig || {}
     );
 
@@ -67,20 +56,27 @@
         return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     }
 
-    // Rendered in the VIEWER's timezone — the server only ever stores the
-    // instant (timestamptz), which is exactly why the notification text
-    // doesn't bake a clock time into the message.
     function formatWhen(iso, minutes) {
-        const d = new Date(iso);
+        if (!iso) return '';
+        const str = String(iso).trim();
+        // Date-only values (e.g. "2026-12-30") shouldn't shift to a random local time
+        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+            const [y, m, d] = str.split('-').map(Number);
+            const dateOnly = new Date(y, m - 1, d);
+            return dateOnly.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        }
+        const d = new Date(str);
         if (isNaN(d)) return '';
         const when = d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         return minutes ? `${when} · ${minutes} min` : when;
     }
 
-    // Defence in depth: the database already refuses anything that isn't a
-    // Meet link, but never put a stored URL in an href without checking.
-    function isMeetLink(url) {
-        return /^https:\/\/meet\.google\.com\/\S+$/i.test(String(url || ''));
+    function isMeetingLink(url) {
+        return /^https:\/\/([a-z0-9-]+\.)?(zoom\.us|meet\.google\.com)\/\S+$/i.test(String(url || ''));
+    }
+
+    function meetingProviderLabel(url) {
+        return /zoom\.us/i.test(String(url || '')) ? 'Join Zoom' : 'Join meeting';
     }
 
     function meetingHasEnded(n) {
@@ -91,6 +87,7 @@
 
     const ICON = {
         video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5 19.5 7.5v9l-3.75-3M4.5 6.75h9A1.5 1.5 0 0 1 15 8.25v7.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 15.75v-7.5a1.5 1.5 0 0 1 1.5-1.5Z"/></svg>',
+        assignment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75h6M9 15.75h4.5M8.25 4.5h7.5a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-9a1.5 1.5 0 0 1-1.5-1.5V9m4.5-4.5L9 4.5m0 0v3a.75.75 0 0 0 .75.75h3a.75.75 0 0 0 .75-.75v-3m-4.5 0h4.5"/></svg>',
         book:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/></svg>',
     };
 
@@ -158,7 +155,6 @@
 .tf-sn-backdrop { display: none; position: fixed; inset: 0; z-index: 1100; }
 .tf-sn-backdrop.open { display: block; }
 
-/* live toast — the "your instructor just did something" alert */
 #tf-sn-toasts {
     position: fixed; right: 16px; bottom: 16px; z-index: 2500;
     display: flex; flex-direction: column; gap: 10px; pointer-events: none;
@@ -184,7 +180,6 @@
 .tf-sn-toast-body em { font-style: normal; font-size: 12px; color: #94A3B8; }
 @keyframes tfSnToastIn  { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes tfSnToastOut { to { opacity: 0; transform: translateX(24px); } }
-/* sit above the bottom nav bar the student pages use on phones */
 @media (max-width: 768px) {
     #tf-sn-toasts { right: 12px; left: 12px; bottom: 76px; }
     .tf-sn-toast { width: 100%; max-width: none; }
@@ -243,25 +238,37 @@
 
     function iconFor(n) {
         if (n.instructorAvatar) return `<img src="${escapeHtml(n.instructorAvatar)}" alt="">`;
-        return n.type === 'meeting_scheduled' ? ICON.video : ICON.book;
+        if (n.type === 'meeting_scheduled') return ICON.video;
+        if (n.type === 'assignment_created') return ICON.assignment;
+        return ICON.book;
     }
 
     function renderItem(n, highlight) {
         const isMeeting = n.type === 'meeting_scheduled';
-        const when = isMeeting && n.scheduledAt
-            ? `<p class="tf-sn-when">${ICON.video}${escapeHtml(formatWhen(n.scheduledAt, n.durationMinutes))}</p>` : '';
+        const isAssignment = n.type === 'assignment_created';
+
+        let subline = '';
+        if (isMeeting && n.scheduledAt) {
+            subline = `<p class="tf-sn-when">${ICON.video}${escapeHtml(formatWhen(n.scheduledAt, n.durationMinutes))}</p>`;
+        } else if (isAssignment && n.dueDate) {
+            subline = `<p class="tf-sn-when">${ICON.assignment}Due ${escapeHtml(formatWhen(n.dueDate))}</p>`;
+        }
+
         let action = '';
-        if (isMeeting && isMeetLink(n.meetLink)) {
+        if (isMeeting && isMeetingLink(n.meetLink)) {
             action = meetingHasEnded(n)
                 ? '<span class="tf-sn-ended">This meeting has ended</span>'
-                : `<a class="tf-sn-join" href="${escapeHtml(n.meetLink)}" target="_blank" rel="noopener noreferrer">${ICON.video} Join meeting</a>`;
+                : `<a class="tf-sn-join" href="${escapeHtml(n.meetLink)}" target="_blank" rel="noopener noreferrer">${ICON.video} ${meetingProviderLabel(n.meetLink)}</a>`;
+        } else if (isAssignment && CFG.assignmentsUrl) {
+            action = `<a class="tf-sn-join" href="${escapeHtml(CFG.assignmentsUrl)}">${ICON.assignment} View assignment</a>`;
         }
+
         return `
             <div class="tf-sn-item${highlight ? ' unread' : ''}" data-id="${escapeHtml(n.id)}">
                 <div class="tf-sn-icon">${iconFor(n)}</div>
                 <div class="tf-sn-body">
                     <p class="tf-sn-msg">${escapeHtml(n.message)}</p>
-                    ${when}
+                    ${subline}
                     ${action}
                     <span class="tf-sn-time">${timeAgo(n.createdAt)}</span>
                 </div>
@@ -277,9 +284,19 @@
             host.setAttribute('aria-live', 'polite');
             document.body.appendChild(host);
         }
-        const heading = n.type === 'meeting_scheduled' ? 'New meeting' : 'New course';
-        const when = n.type === 'meeting_scheduled' && n.scheduledAt
-            ? `<em>${escapeHtml(formatWhen(n.scheduledAt, n.durationMinutes))}</em>` : '';
+        const heading = n.type === 'meeting_scheduled'
+            ? 'New meeting'
+            : n.type === 'assignment_created'
+                ? 'New assignment'
+                : 'New course';
+
+        let when = '';
+        if (n.type === 'meeting_scheduled' && n.scheduledAt) {
+            when = `<em>${escapeHtml(formatWhen(n.scheduledAt, n.durationMinutes))}</em>`;
+        } else if (n.type === 'assignment_created' && n.dueDate) {
+            when = `<em>Due ${escapeHtml(formatWhen(n.dueDate))}</em>`;
+        }
+
         const el = document.createElement('button');
         el.type = 'button';
         el.className = 'tf-sn-toast';
@@ -317,11 +334,11 @@
         const profilePopup = document.getElementById('profilePopup');
         const baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, '');
 
-        let items = [];                  // latest notifications, newest first
+        let items = [];
         let unreadCount = 0;
-        const knownIds = new Set();      // every id we've already seen
-        let initialized = false;         // first load only seeds knownIds
-        const highlightIds = new Set();  // unread-when-opened items stay highlighted until the panel closes
+        const knownIds = new Set();
+        let initialized = false;
+        const highlightIds = new Set();
         let realtimeOk = false;
         let lastRefreshAt = 0;
         let refreshing = false, again = false, debounceTimer = null;
@@ -347,7 +364,7 @@
             bell.badge.style.display = show ? 'flex' : 'none';
             if (show && unreadCount > prevCount) {
                 bell.badge.classList.remove('tf-sn-pop');
-                void bell.badge.offsetWidth; // restart the pop animation
+                void bell.badge.offsetWidth;
                 bell.badge.classList.add('tf-sn-pop');
             }
             document.title = (show ? `(${unreadCount > 9 ? '9+' : unreadCount}) ` : '') + baseTitle;
@@ -359,8 +376,6 @@
             panel.panel.classList.add('open');
             panel.backdrop?.classList.add('open');
             render();
-            // Opening the bell = "I've seen these": clear the badge now, but
-            // keep this batch highlighted until the panel closes.
             if (unreadCount > 0) {
                 const prev = unreadCount;
                 unreadCount = 0;
@@ -392,8 +407,6 @@
             lastRefreshAt = Date.now();
             const prev = unreadCount;
 
-            // If they're looking at the panel right now, anything that arrives
-            // is seen immediately — don't leave a badge ticking behind it.
             if (isOpen()) {
                 latest.filter((n) => !n.read).forEach((n) => highlightIds.add(n.id));
                 items = latest.map((n) => ({ ...n, read: true }));
@@ -427,10 +440,6 @@
 
         await refresh();
 
-        // This script owns the bell. The capture-phase listener runs before —
-        // and, via stopImmediatePropagation, instead of — any older click
-        // handler a page may still attach to it (the dashboard used to pop a
-        // "No new notifications" toast here).
         bell.btn.addEventListener('click', (e) => {
             e.stopPropagation();
             e.stopImmediatePropagation();
@@ -446,8 +455,6 @@
             render(); renderBadge(prev);
             await store.markAllRead(user.uid);
         });
-        // Pages whose panel is built in their own HTML have no backdrop —
-        // clicking anywhere outside closes it.
         document.addEventListener('click', (e) => {
             if (!isOpen()) return;
             if (panel.panel.contains(e.target) || bell.btn.contains(e.target)) return;
@@ -455,13 +462,12 @@
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
 
-        // ── Live: WebSocket first, polling as the safety net ──────────
         store.subscribe(
             user.uid,
             () => scheduleRefresh(),
             (status) => {
                 realtimeOk = status === 'SUBSCRIBED';
-                scheduleRefresh(); // (re)connected or dropped — either way, catch up
+                scheduleRefresh();
             }
         );
 
