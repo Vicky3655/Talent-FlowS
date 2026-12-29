@@ -1,4 +1,4 @@
-/*===============================================
+/* ============================================================
    TALENT FLOW  |  data-store.js  (Supabase)
    ============================================================ */
 
@@ -119,6 +119,39 @@ async function getPublishedCourses() {
       instructorAvatar: p.avatar || '',
     };
   });
+}
+
+/* ── MEETINGS (ZOOM / GOOGLE MEET) ─────────────────────────── */
+
+async function scheduleMeeting({ courseId, meetLink, scheduledAt, durationMinutes = 60, title = null }) {
+  const { data, error } = await supabase.rpc('schedule_meeting', {
+    p_course_id: courseId,
+    p_meet_link: meetLink,
+    p_scheduled_at: scheduledAt,
+    p_duration_minutes: durationMinutes,
+    p_title: title,
+  });
+  if (error) throw error;
+  return data;
+}
+
+async function getMeetingsForCourse(courseId) {
+  const { data, error } = await supabase
+    .from('meetings')
+    .select('*')
+    .eq('course_id', courseId)
+    .order('scheduled_at', { ascending: true });
+  if (error) throw error;
+  return (data || []).map((m) => ({
+    id: m.id,
+    courseId: m.course_id,
+    instructorId: m.instructor_id,
+    title: m.title,
+    meetLink: m.meet_link,
+    scheduledAt: m.scheduled_at,
+    durationMinutes: m.duration_minutes,
+    createdAt: m.created_at,
+  }));
 }
 
 /* ── INSTRUCTOR ASSIGNMENTS ──────────────────────────────────── */
@@ -321,6 +354,8 @@ window.TalentFlowData = {
   uploadCourseThumbnail,
   uploadAssignmentFile,
   getPublishedCourses,
+  scheduleMeeting,
+  getMeetingsForCourse,
   getAssignments,
   saveAssignment,
   deleteAssignmentDoc,
