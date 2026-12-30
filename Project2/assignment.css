@@ -260,7 +260,7 @@ nav::after {
 }
 .notif-badge[data-count="0"] { display: none; }
 
-/* Notification panel (outer radius 16, padding 8 -> items radius 8) */
+/* Notification panel */
 .notif-panel {
     position: absolute;
     top: calc(100% + var(--spacing-100));
@@ -367,7 +367,7 @@ nav::after {
     border: 2px solid var(--surface-primary);
 }
 
-/* Profile popup (outer radius 16, padding 8 -> item radius 8) */
+/* Profile popup */
 .profile-popup {
     position: absolute;
     top: calc(100% + var(--spacing-100));
@@ -546,7 +546,6 @@ nav::after {
     flex-wrap: wrap;
 }
 
-/* Outer radius 12, padding 4 -> tab radius 8 */
 .tab-pills {
     display: flex;
     gap: var(--spacing-50);
@@ -617,7 +616,6 @@ nav::after {
     gap: var(--spacing-200);
 }
 
-/* Card (outer radius 16, padding 16 -> nested radius 8) */
 .asgn-card {
     background: var(--surface-primary);
     border: 1px solid var(--border-primary);
@@ -635,25 +633,12 @@ nav::after {
     transform: translateY(-2px);
 }
 
-/* Grade-tiered card accents (<=40 red, 41-89 blue, >=90 green) */
-.asgn-card.grade-low {
-    border-color: var(--core-red-100);
-}
-.asgn-card.grade-low:hover {
-    border-color: var(--border-error);
-}
-.asgn-card.grade-mid {
-    border-color: var(--core-primary-200);
-}
-.asgn-card.grade-mid:hover {
-    border-color: var(--border-action-primary);
-}
-.asgn-card.grade-high {
-    border-color: var(--core-green-100);
-}
-.asgn-card.grade-high:hover {
-    border-color: var(--border-success);
-}
+.asgn-card.grade-low { border-color: var(--core-red-100); }
+.asgn-card.grade-low:hover { border-color: var(--border-error); }
+.asgn-card.grade-mid { border-color: var(--core-primary-200); }
+.asgn-card.grade-mid:hover { border-color: var(--border-action-primary); }
+.asgn-card.grade-high { border-color: var(--core-green-100); }
+.asgn-card.grade-high:hover { border-color: var(--border-success); }
 
 @keyframes cardIn {
     from { opacity: 0; transform: translateY(10px); }
@@ -712,7 +697,7 @@ nav::after {
 .meta-item.late strong { color: var(--text-error); }
 .meta-item.soon strong { color: var(--text-warning); }
 
-/* Card grade strip */
+/* ── Card Grade Strip with Mini Radial Donut Chart ── */
 .card-grade {
     display: flex;
     align-items: center;
@@ -722,21 +707,65 @@ nav::after {
     border: 1px solid var(--core-green-100);
     border-radius: var(--radius-8);
 }
-.grade-score {
+
+.card-ring-wrap {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-ring-svg {
+    display: block;
+    transform: rotate(-90deg);
+}
+
+.card-ring-track {
+    fill: none;
+    stroke: var(--core-green-100);
+    stroke-width: 5;
+}
+
+.card-ring-fill {
+    fill: none;
+    stroke: var(--surface-success);
+    stroke-width: 5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 650ms var(--ease-smooth);
+}
+
+.card-ring-pct {
+    position: absolute;
     font-family: 'DM Mono', monospace;
-    font-size: 24px;
-    line-height: 32px;
+    font-size: 12px;
+    line-height: 1;
     font-weight: 700;
     color: var(--text-success);
 }
-.grade-score span { font-size: 14px; line-height: 20px; color: var(--text-success); font-weight: 500; }
-.grade-bar-wrap { flex: 1; }
+
+.grade-bar-wrap { flex: 1; min-width: 0; }
+.grade-bar-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-75);
+    margin-bottom: var(--spacing-50);
+}
 .grade-bar-label {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--text-success);
+}
+.grade-bar-pts {
+    font-family: 'DM Mono', monospace;
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
     color: var(--text-success);
-    margin-bottom: var(--spacing-50);
 }
 .grade-bar-bg {
     height: 6px;
@@ -748,7 +777,7 @@ nav::after {
     height: 100%;
     border-radius: var(--radius-full);
     background: var(--surface-success);
-    transition: width 500ms var(--ease-smooth);
+    transition: width 550ms var(--ease-smooth);
     width: 0;
 }
 
@@ -757,50 +786,31 @@ nav::after {
     background: var(--surface-error-subtle);
     border-color: var(--core-red-100);
 }
-.card-grade.grade-low .grade-score,
-.card-grade.grade-low .grade-score span,
-.card-grade.grade-low .grade-bar-label {
-    color: var(--text-error);
-}
-.card-grade.grade-low .grade-bar-bg {
-    background: var(--core-red-100);
-}
-.card-grade.grade-low .grade-bar-fill {
-    background: var(--surface-error);
-}
+.card-grade.grade-low .card-ring-track,
+.card-grade.grade-low .grade-bar-bg { stroke: var(--core-red-100); background: var(--core-red-100); }
+.card-grade.grade-low .card-ring-fill,
+.card-grade.grade-low .grade-bar-fill { stroke: var(--surface-error); background: var(--surface-error); }
+.card-grade.grade-low .card-ring-pct,
+.card-grade.grade-low .grade-bar-label,
+.card-grade.grade-low .grade-bar-pts { color: var(--text-error); }
 
 /* Grade-mid (41 - 89): Blue */
 .card-grade.grade-mid {
     background: var(--surface-info-subtle);
     border-color: var(--core-primary-200);
 }
-.card-grade.grade-mid .grade-score,
-.card-grade.grade-mid .grade-score span,
-.card-grade.grade-mid .grade-bar-label {
-    color: var(--text-info);
-}
-.card-grade.grade-mid .grade-bar-bg {
-    background: var(--core-primary-100);
-}
-.card-grade.grade-mid .grade-bar-fill {
-    background: var(--surface-info);
-}
+.card-grade.grade-mid .card-ring-track,
+.card-grade.grade-mid .grade-bar-bg { stroke: var(--core-primary-100); background: var(--core-primary-100); }
+.card-grade.grade-mid .card-ring-fill,
+.card-grade.grade-mid .grade-bar-fill { stroke: var(--surface-info); background: var(--surface-info); }
+.card-grade.grade-mid .card-ring-pct,
+.card-grade.grade-mid .grade-bar-label,
+.card-grade.grade-mid .grade-bar-pts { color: var(--text-info); }
 
 /* Grade-high (>= 90): Green */
 .card-grade.grade-high {
     background: var(--surface-success-subtle);
     border-color: var(--core-green-100);
-}
-.card-grade.grade-high .grade-score,
-.card-grade.grade-high .grade-score span,
-.card-grade.grade-high .grade-bar-label {
-    color: var(--text-success);
-}
-.card-grade.grade-high .grade-bar-bg {
-    background: var(--core-green-100);
-}
-.card-grade.grade-high .grade-bar-fill {
-    background: var(--surface-success);
 }
 
 /* Submitted strip */
@@ -988,7 +998,7 @@ nav::after {
 }
 .btn-empty-action:hover { background: var(--action-primary-hover); }
 
-/* ══ MODAL BASE (Flat overlay, radius 24, padding 24 -> nested radius 8) ══ */
+/* ══ MODAL BASE ══ */
 .modal {
     position: fixed;
     inset: 0;
@@ -1013,6 +1023,9 @@ nav::after {
     animation: modalIn 300ms var(--ease-smooth);
     max-height: 90vh;
     overflow-y: auto;
+}
+.modal-box.modal-scorecard {
+    max-width: 540px;
 }
 @keyframes modalIn {
     from { opacity: 0; transform: translateY(10px); }
@@ -1161,7 +1174,7 @@ nav::after {
     cursor: not-allowed;
 }
 
-/* ── Grade modal ── */
+/* ══ SCORE CARD MODAL: RADIAL DONUT GAUGE + SPECTRUM CHART ══ */
 .grade-display {
     display: flex;
     align-items: center;
@@ -1169,77 +1182,278 @@ nav::after {
     padding: var(--spacing-200);
     background: var(--surface-success-subtle);
     border: 1px solid var(--core-green-100);
-    border-radius: var(--radius-12);
+    border-radius: var(--radius-16);
     margin-bottom: var(--spacing-200);
 }
-.grade-circle {
-    width: 80px;
-    height: 80px;
-    border-radius: var(--radius-full);
-    background: var(--surface-primary);
-    border: 3px solid var(--border-success);
+
+.grade-ring-wrap {
+    position: relative;
+    width: 116px;
+    height: 116px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.grade-ring-svg {
+    display: block;
+    transform: rotate(-90deg);
+}
+
+.grade-ring-track {
+    fill: none;
+    stroke: var(--core-green-100);
+    stroke-width: 10;
+}
+
+.grade-ring-fill {
+    fill: none;
+    stroke: var(--surface-success);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 750ms var(--ease-smooth);
+}
+
+.grade-ring-center {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
+    text-align: center;
 }
-#gradeScore {
+
+.grade-ring-pct {
     font-family: 'DM Mono', monospace;
     font-size: 24px;
     line-height: 28px;
     font-weight: 700;
     color: var(--text-success);
 }
-.grade-denom { font-size: 12px; line-height: 16px; color: var(--text-success); font-weight: 600; }
-.grade-label {
-    font-size: 18px;
-    line-height: 28px;
+
+.grade-ring-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    line-height: 14px;
     font-weight: 600;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+.grade-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.grade-tier-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    background: var(--surface-primary);
     color: var(--text-success);
+    border: 1px solid var(--core-green-100);
     margin-bottom: var(--spacing-50);
 }
-.grade-date { font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
 
-/* Modal grade tiers (<=40 red, 41-89 blue, >=90 green) */
+.grade-date {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    margin-bottom: var(--spacing-100);
+}
+
+.grade-stats-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-75);
+}
+
+.gs-pill {
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-8);
+    padding: var(--spacing-75) var(--spacing-100);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.gs-pill-label {
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.gs-pill-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* Modal grade tiers */
 .grade-display.grade-low {
     background: var(--surface-error-subtle);
     border-color: var(--core-red-100);
 }
-.grade-display.grade-low .grade-circle {
-    border-color: var(--border-error);
-}
-.grade-display.grade-low #gradeScore,
-.grade-display.grade-low .grade-denom,
-.grade-display.grade-low .grade-label {
-    color: var(--text-error);
-}
+.grade-display.grade-low .grade-ring-track { stroke: var(--core-red-100); }
+.grade-display.grade-low .grade-ring-fill  { stroke: var(--surface-error); }
+.grade-display.grade-low .grade-ring-pct,
+.grade-display.grade-low .grade-tier-pill { color: var(--text-error); border-color: var(--core-red-100); }
 
 .grade-display.grade-mid {
     background: var(--surface-info-subtle);
     border-color: var(--core-primary-200);
 }
-.grade-display.grade-mid .grade-circle {
-    border-color: var(--border-action-primary);
-}
-.grade-display.grade-mid #gradeScore,
-.grade-display.grade-mid .grade-denom,
-.grade-display.grade-mid .grade-label {
-    color: var(--text-info);
-}
+.grade-display.grade-mid .grade-ring-track { stroke: var(--core-primary-100); }
+.grade-display.grade-mid .grade-ring-fill  { stroke: var(--surface-info); }
+.grade-display.grade-mid .grade-ring-pct,
+.grade-display.grade-mid .grade-tier-pill { color: var(--text-info); border-color: var(--core-primary-200); }
 
 .grade-display.grade-high {
     background: var(--surface-success-subtle);
     border-color: var(--core-green-100);
 }
-.grade-display.grade-high .grade-circle {
-    border-color: var(--border-success);
+
+/* ── Performance Spectrum Chart ── */
+.spectrum-card {
+    background: var(--surface-primary-subtle);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-12);
+    padding: var(--spacing-200);
+    margin-bottom: var(--spacing-200);
 }
-.grade-display.grade-high #gradeScore,
-.grade-display.grade-high .grade-denom,
-.grade-display.grade-high .grade-label {
-    color: var(--text-success);
+
+.spectrum-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-100);
+    margin-bottom: var(--spacing-100);
+    flex-wrap: wrap;
 }
+
+.spectrum-title {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.spectrum-next {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+}
+
+.spectrum-track-wrap {
+    position: relative;
+    padding-top: 28px;
+    padding-bottom: 20px;
+}
+
+.spectrum-marker {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: left 750ms var(--ease-smooth);
+    z-index: 2;
+}
+
+.spectrum-marker-tag {
+    background: var(--surface-inverted);
+    color: var(--text-inverted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: var(--radius-6);
+    white-space: nowrap;
+}
+
+.spectrum-marker-pin {
+    width: 2px;
+    height: 14px;
+    background: var(--surface-inverted);
+    border-radius: var(--radius-full);
+}
+
+.spectrum-bar {
+    display: flex;
+    height: 10px;
+    border-radius: var(--radius-full);
+    overflow: hidden;
+    gap: 2px;
+    background: var(--surface-primary);
+}
+
+.sb-seg { height: 100%; display: block; }
+.sb-low   { background: #FCA5A5; }
+.sb-pass  { background: #FDBA74; }
+.sb-merit { background: #93C5FD; }
+.sb-dist  { background: var(--core-primary-500); }
+.sb-high  { background: var(--core-green-500); }
+
+.spectrum-ticks {
+    position: relative;
+    height: 16px;
+    margin-top: 4px;
+}
+
+.spectrum-ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    line-height: 14px;
+    color: var(--text-tertiary);
+}
+.spectrum-ticks span:first-child { transform: translateX(0); }
+.spectrum-ticks span:last-child  { transform: translateX(-100%); }
+
+.spectrum-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-75) var(--spacing-100);
+    margin-top: var(--spacing-75);
+    padding-top: var(--spacing-75);
+    border-top: 1px solid var(--border-primary);
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--text-tertiary);
+}
+
+.spectrum-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.lg-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    display: inline-block;
+}
+.lg-dot.low   { background: #FCA5A5; }
+.lg-dot.pass  { background: #FDBA74; }
+.lg-dot.merit { background: #93C5FD; }
+.lg-dot.dist  { background: var(--core-primary-500); }
+.lg-dot.high  { background: var(--core-green-500); }
 
 .feedback-box {
     background: var(--surface-primary-subtle);
@@ -1344,7 +1558,6 @@ nav::after {
         right: 0;
     }
 
-    /* Bottom nav bar (4 items -> 12px labels fit cleanly, >= 44px height) */
     .sidebar {
         top: auto;
         left: 0;
@@ -1415,6 +1628,16 @@ nav::after {
         max-height: 85vh;
     }
 
+    .grade-display {
+        flex-direction: column;
+        text-align: center;
+    }
+    .grade-meta { width: 100%; }
+
     #toastContainer { bottom: 76px; right: var(--spacing-200); left: var(--spacing-200); }
     .toast { min-width: unset; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card-ring-fill, .grade-ring-fill, .grade-bar-fill, .spectrum-marker { transition: none; }
 }
