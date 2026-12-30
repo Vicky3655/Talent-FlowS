@@ -3,14 +3,22 @@
    student-dashboard.js
 ═══════════════════════════════════════════ */
 
-function waitForTalentFlowAuth(timeoutMs = 8000) {
-    if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
+function waitForBackend(timeoutMs = 10000) {
+    if (window.TalentFlowAuth && window.TalentFlowData) {
+        return Promise.resolve({
+            auth: window.TalentFlowAuth,
+            data: window.TalentFlowData,
+        });
+    }
     return new Promise((resolve) => {
         const start = Date.now();
         const timer = setInterval(() => {
-            if (window.TalentFlowAuth) {
+            if (window.TalentFlowAuth && window.TalentFlowData) {
                 clearInterval(timer);
-                resolve(window.TalentFlowAuth);
+                resolve({
+                    auth: window.TalentFlowAuth,
+                    data: window.TalentFlowData,
+                });
             } else if (Date.now() - start > timeoutMs) {
                 clearInterval(timer);
                 resolve(null);
@@ -93,7 +101,6 @@ function animateNumber(el, target, suffix = '', duration = 500) {
     requestAnimationFrame(step);
 }
 
-/* Flat crisp sparkline without gradient fade */
 function drawSparkline(canvas, points, color = '#2563EB') {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -124,7 +131,7 @@ function daysUntil(dateStr) {
     return Math.round((due - now) / 86400000);
 }
 
-// ── GOOGLE MEET / ZOOM DASHBOARD BANNER ───
+// ── GOOGLE MEET / ZOOM DASHBOARD BANNER & SCHEDULE CARD ───
 
 function isValidMeetingUrl(url) {
     return /^https:\/\/([a-z0-9-]+\.)?(zoom\.us|meet\.google\.com)\/\S+$/i.test(String(url || ''));
@@ -141,7 +148,7 @@ function formatCountdown(iso) {
     const diffMs = new Date(iso).getTime() - Date.now();
     const mins = Math.round(diffMs / 60000);
     if (mins <= 0 && mins > -90) return 'Live / Starting';
-    if (mins < 60) return `In ${mins}m`;
+    if (mins < 60) return `In ${Math.max(1, mins)}m`;
     const hrs = Math.floor(mins / 60);
     if (hrs < 24) return `In ${hrs}h ${mins % 60}m`;
     const days = Math.round(hrs / 24);
@@ -163,7 +170,9 @@ function renderMeetAlertTab(notifications) {
     if (prefs && prefs.meetings === false) {
         if (tab) tab.style.display = 'none';
         if (schedBadge) schedBadge.textContent = '0';
-        if (schedList) schedList.innerHTML = '<div class="empty-state"><p class="empty-title">Meeting alerts turned off</p><p>Enable live meeting alerts in Settings to see sessions here.</p></div>';
+        if (schedList) {
+            schedList.innerHTML = '<div class="empty-state"><p class="empty-title">Meeting alerts turned off</p><p>Enable live meeting alerts in Settings to see sessions here.</p></div>';
+        }
         return;
     }
 
@@ -171,7 +180,6 @@ function renderMeetAlertTab(notifications) {
         .filter(n => n.type === 'meeting_scheduled' && isMeetingActive(n))
         .sort((a, b) => new Date(a.scheduledAt || a.createdAt) - new Date(b.scheduledAt || b.createdAt));
 
-    // 1. Update Right-Column Scheduled Google Meets Card
     if (schedBadge) schedBadge.textContent = String(upcoming.length);
     if (schedList) {
         if (!upcoming.length) {
@@ -211,7 +219,6 @@ function renderMeetAlertTab(notifications) {
         }
     }
 
-    // 2. Update Top Blue Google Meet Notification Banner with Red Dot
     if (!tab) return;
     if (!upcoming.length) {
         tab.style.display = 'none';
@@ -259,11 +266,20 @@ function renderMeetAlertTab(notifications) {
     tab.style.display = 'flex';
 }
 
+async function refreshMeetAlertTab() {
+    if (!window.TalentFlowStudentNotifications || !currentStudentId) return;
+    try {
+        const list = await window.TalentFlowStudentNotifications.getMyNotifications(currentStudentId, 20);
+        renderMeetAlertTab(list);
+    } catch (err) {
+        console.error('Could not load scheduled meetings:', err);
+    }
+}
 
 // ── LOAD REAL DATA ────────────────────────
 
-async function loadAssignmentsAndDeadlines() {
-    const raw = await TalentFlowData.getAssignmentsForStudent(currentStudentId);
+async function loadAssignmentsAndDeadlines(dataApi) {
+    const raw = await dataApi.getAssignmentsForStudent(currentStudentId);
 
     ASSIGNMENTS.pending = [];
     ASSIGNMENTS.submitted = [];
@@ -313,26 +329,29 @@ async function loadAssignmentsAndDeadlines() {
     };
 }
 
-let cachedAuth = null;
+let cachedBackend = null;
 
 async function bootStudentDashboard() {
     renderLoadingStates();
 
-    if (!cachedAuth) {
-        cachedAuth = await waitForTalentFlowAuth();
+    if (!cachedBackend) {
+        cachedBackend = await waitForBackend();
     }
-    if (!cachedAuth) {
+    if (!cachedBackend) {
         document.querySelectorAll('.qs-value').forEach(el => { el.textContent = '—'; });
         renderErrorState(document.getElementById('coursesList'), 'Unable to connect', 'Please refresh the page.');
         renderErrorState(document.getElementById('assignList'), 'Unable to connect', 'Please refresh the page.');
+        renderErrorState(document.getElementById('deadlineList'), 'Unable to connect', 'Please refresh the page.');
         return;
     }
+
+    const { auth, data } = cachedBackend;
 
     let user = null;
     let profile = {};
     try {
-        user = await cachedAuth.requireAuth();
-        try { profile = (await cachedAuth.loadProfile(user.uid)) || {}; }
+        user = await auth.requireAuth();
+        try { profile = (await auth.loadProfile(user.uid)) || {}; }
         catch (err) { console.error('Profile read failed (using basic account info):', err); }
 
         const displayName = profile.fullName || user.displayName
@@ -350,7 +369,7 @@ async function bootStudentDashboard() {
 
     let coursesError = false;
     try {
-        const enrollments = await cachedAuth.listMyEnrollments();
+        const enrollments = await auth.listMyEnrollments();
         COURSES = enrollments.map((e) => ({
             title:      e.courseTitle,
             thumb:      e.thumb,
@@ -367,7 +386,7 @@ async function bootStudentDashboard() {
 
     let avgGrade = 0, gradedCount = 0, assignError = false;
     try {
-        const result = await loadAssignmentsAndDeadlines();
+        const result = await loadAssignmentsAndDeadlines(data);
         avgGrade = result.avgGrade;
         gradedCount = result.gradedCount;
     } catch (err) {
@@ -407,14 +426,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     initNav();
     initWelcomeDismiss();
 
-    // Keep the Google Meet banner and Assignments list live-synced
     window.addEventListener('tf:student-notification', async (e) => {
         const items = (e.detail && e.detail.items) || [];
         renderMeetAlertTab(items);
 
-        if (currentStudentId && items.some(n => n.type === 'assignment_created')) {
+        if (currentStudentId && cachedBackend && items.some(n => n.type === 'assignment_created')) {
             try {
-                const result = await loadAssignmentsAndDeadlines();
+                const result = await loadAssignmentsAndDeadlines(cachedBackend.data);
                 setStat('Assignments done', result.gradedCount);
                 setStat('Assignments pending', ASSIGNMENTS.pending.length);
                 setStat('Average grade', result.avgGrade, '%');
@@ -675,7 +693,7 @@ function showToast(msg) {
     }, 3000);
 }
 
-// ── NAV (notification bell is owned by student-notifications-ui.js) ──
+// ── NAV ───────────────────────────────────
 
 function initNav() {
     const avatarBtn = document.getElementById('avatarBtn');
