@@ -36,6 +36,9 @@ let activeSearch  = '';
 let currentSubmitId = null;
 let hasLoadError = false;
 
+const CARD_RING_CIRCUMFERENCE  = 2 * Math.PI * 21; // r = 21 -> ~131.95
+const MODAL_RING_CIRCUMFERENCE = 2 * Math.PI * 50; // r = 50 -> ~314.16
+
 /* ── Helpers ── */
 function daysUntil(dateStr) {
     const now  = new Date();
@@ -67,6 +70,14 @@ function gradeTier(score) {
     return 'low';
 }
 
+function nextTierHint(pct) {
+    if (pct >= 90) return 'Top performance band';
+    if (pct >= 75) return `${90 - pct}% to Outstanding`;
+    if (pct >= 60) return `${75 - pct}% to Distinction`;
+    if (pct >= 50) return `${60 - pct}% to Merit`;
+    return `${50 - pct}% to Pass`;
+}
+
 function dueUrgency(days) {
     if (days < 0) return 'late';
     if (days <= 2) return 'urgent';
@@ -77,8 +88,10 @@ function dueUrgency(days) {
 function toUiAssignment(a) {
     const sub = a.submission;
     const max = a.maxScore || 100;
+    const hasScore = sub && sub.score !== null && sub.score !== undefined && !Number.isNaN(Number(sub.score));
+
     let status;
-    if (sub && sub.score !== null && sub.score !== undefined) status = 'graded';
+    if (hasScore) status = 'graded';
     else if (sub && sub.submittedAt) status = 'submitted';
     else if (a.dueDate && daysUntil(a.dueDate) < 0) status = 'late';
     else status = 'pending';
@@ -90,7 +103,8 @@ function toUiAssignment(a) {
         course: a.course,
         dueDate: a.dueDate,
         status,
-        grade: (sub && sub.score !== null && sub.score !== undefined) ? Math.round((sub.score / max) * 100) : null,
+        rawScore: hasScore ? Number(sub.score) : null,
+        grade: hasScore ? Math.min(100, Math.max(0, Math.round((Number(sub.score) / max) * 100))) : null,
         feedback: sub?.feedback || null,
         submittedAt: sub?.submittedAt || null,
         gradedAt: sub?.gradedAt || null,
@@ -204,6 +218,10 @@ function renderCards() {
         document.querySelectorAll('.grade-bar-fill[data-pct]').forEach(el => {
             el.style.width = el.dataset.pct + '%';
         });
+        document.querySelectorAll('.card-ring-fill[data-pct]').forEach(el => {
+            const pct = Number(el.dataset.pct) || 0;
+            el.style.strokeDashoffset = String(CARD_RING_CIRCUMFERENCE * (1 - pct / 100));
+        });
     });
 }
 
@@ -253,11 +271,22 @@ function buildCard(a, idx) {
         </div>`;
 
     if (a.status === 'graded') {
+        const circ = CARD_RING_CIRCUMFERENCE.toFixed(2);
         topHTML += `
             <div class="card-grade ${tierClass}">
-                <div class="grade-score">${a.grade}<span>/100</span></div>
+                <div class="card-ring-wrap" aria-hidden="true">
+                    <svg class="card-ring-svg" viewBox="0 0 52 52" width="52" height="52">
+                        <circle class="card-ring-track" cx="26" cy="26" r="21"></circle>
+                        <circle class="card-ring-fill" cx="26" cy="26" r="21"
+                                stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-pct="${a.grade}"></circle>
+                    </svg>
+                    <span class="card-ring-pct">${a.grade}%</span>
+                </div>
                 <div class="grade-bar-wrap">
-                    <p class="grade-bar-label">${gradeLabel(a.grade)}</p>
+                    <div class="grade-bar-top">
+                        <p class="grade-bar-label">${gradeLabel(a.grade)}</p>
+                        <span class="grade-bar-pts">${a.rawScore}/${a.maxScore}</span>
+                    </div>
                     <div class="grade-bar-bg">
                         <div class="grade-bar-fill" data-pct="${a.grade}" style="width:0"></div>
                     </div>
@@ -290,9 +319,9 @@ function buildCard(a, idx) {
         footerHTML += `
             <button class="btn-view-grade ${tierClass}" data-id="${a.id}">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/>
+                    <path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/>
                 </svg>
-                View grade
+                View score card
             </button>`;
     }
 
@@ -390,21 +419,28 @@ async function handleSubmit() {
     }
 }
 
-/* ── Grade modal ── */
+/* ── Grade modal (Score Card with SVG Gauge & Spectrum Chart) ── */
 function openGradeModal(id) {
     const a = ASSIGNMENTS.find(a => a.id === id);
     if (!a || a.status !== 'graded') return;
 
-    const tierClass = `grade-${gradeTier(a.grade)}`;
+    const pct       = a.grade;
+    const tierClass = `grade-${gradeTier(pct)}`;
+    const tierLabel = gradeLabel(pct);
 
-    document.getElementById('gradeModalTitle').textContent   = a.title;
-    document.getElementById('gradeModalCourse').textContent  = a.course;
-    document.getElementById('gradeScore').textContent        = a.grade;
-    document.getElementById('gradeLabel').textContent        = gradeLabel(a.grade);
-    document.getElementById('gradeDate').textContent         = a.gradedAt ? `Graded ${formatDateTime(a.gradedAt)}` : '';
-    document.getElementById('feedbackText').textContent      = a.feedback || 'No feedback provided.';
+    document.getElementById('gradeModalTitle').textContent  = a.title;
+    document.getElementById('gradeModalCourse').textContent = a.course;
+    document.getElementById('gradeScore').textContent       = `${pct}%`;
+    document.getElementById('gradeRawMini').textContent     = `${a.rawScore}/${a.maxScore}`;
+    document.getElementById('gradeLabel').textContent       = tierLabel;
+    document.getElementById('gradeDate').textContent        = a.gradedAt ? `Graded ${formatDateTime(a.gradedAt)}` : 'Graded';
+    document.getElementById('gradePointsVal').textContent   = `${a.rawScore} / ${a.maxScore}`;
+    document.getElementById('gradeStandingVal').textContent = pct >= 50 ? 'Passed' : 'Review';
+    document.getElementById('spectrumNext').textContent     = nextTierHint(pct);
+    document.getElementById('spectrumMarkerTag').textContent = `${pct}%`;
+    document.getElementById('feedbackText').textContent     = a.feedback || 'No feedback provided.';
 
-    const gradeDisplay = document.querySelector('#gradeModal .grade-display');
+    const gradeDisplay = document.getElementById('gradeDisplay');
     if (gradeDisplay) {
         gradeDisplay.classList.remove('grade-low', 'grade-mid', 'grade-high');
         gradeDisplay.classList.add(tierClass);
@@ -416,7 +452,26 @@ function openGradeModal(id) {
         gradeIcon.classList.add(tierClass);
     }
 
+    // Reset animations to 0 before opening so they sweep in smoothly
+    const ringFill = document.getElementById('gradeRingFill');
+    const marker   = document.getElementById('spectrumMarker');
+    if (ringFill) ringFill.style.strokeDashoffset = String(MODAL_RING_CIRCUMFERENCE);
+    if (marker)   marker.style.left = '0%';
+
     document.getElementById('gradeModal').classList.add('open');
+
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            if (ringFill) {
+                ringFill.style.strokeDashoffset = String(MODAL_RING_CIRCUMFERENCE * (1 - pct / 100));
+            }
+            if (marker) {
+                // Clamp slightly at edges so the badge stays cleanly inside the modal
+                const clampedLeft = Math.min(96, Math.max(4, pct));
+                marker.style.left = `${clampedLeft}%`;
+            }
+        });
+    });
 }
 
 function closeGradeModal() {
@@ -504,7 +559,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    // Live-refresh assignment list when an assignment notification arrives
     window.addEventListener('tf:student-notification', (e) => {
         const latest = (e.detail && e.detail.items) || [];
         if (latest.some(n => n.type === 'assignment_created') && currentStudentId) {
