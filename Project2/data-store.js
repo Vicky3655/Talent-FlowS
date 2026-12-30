@@ -2,7 +2,13 @@
    TALENT FLOW  |  data-store.js  (Supabase)
    ============================================================ */
 
-const supabase = window.TalentFlowAuth.supabase;
+function getSupabase() {
+  const client = window.TalentFlowAuth && window.TalentFlowAuth.supabase;
+  if (!client) {
+    throw new Error('Supabase client is not ready yet.');
+  }
+  return client;
+}
 
 /* ── COURSES ─────────────────────────────────────────────── */
 
@@ -22,6 +28,7 @@ function mapCourseRow(c) {
 }
 
 async function getCourses(instructorId) {
+  const supabase = getSupabase();
   const { data, error } = await supabase
     .from('courses')
     .select('*')
@@ -32,6 +39,7 @@ async function getCourses(instructorId) {
 }
 
 async function saveCourse(instructorId, courseData, courseId = null) {
+  const supabase = getSupabase();
   const payload = {
     title: courseData.title,
     description: courseData.desc,
@@ -59,6 +67,7 @@ async function saveCourse(instructorId, courseData, courseId = null) {
 }
 
 async function deleteCourse(courseId, materials = []) {
+  const supabase = getSupabase();
   const paths = (materials || []).map((m) => m?.path).filter(Boolean);
   if (paths.length) {
     const { error: storageErr } = await supabase.storage
@@ -72,11 +81,13 @@ async function deleteCourse(courseId, materials = []) {
 }
 
 async function updateCourseMaterials(courseId, materials) {
+  const supabase = getSupabase();
   const { error } = await supabase.from('courses').update({ materials }).eq('id', courseId);
   if (error) throw error;
 }
 
 async function uploadCourseMaterial(instructorId, courseKey, file) {
+  const supabase = getSupabase();
   if (!file) throw new Error('No file selected.');
   const safeName = (file.name || 'material')
     .replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -100,11 +111,13 @@ async function uploadCourseMaterial(instructorId, courseKey, file) {
 
 async function removeCourseMaterialFile(path) {
   if (!path) return;
+  const supabase = getSupabase();
   const { error } = await supabase.storage.from('course-materials').remove([path]);
   if (error) console.error('Could not remove material file from storage:', error);
 }
 
 async function uploadCourseThumbnail(instructorId, fileOrDataUrl) {
+  const supabase = getSupabase();
   let fileBody = fileOrDataUrl;
   let contentType = 'image/jpeg';
   let ext = 'jpg';
@@ -130,9 +143,10 @@ async function uploadCourseThumbnail(instructorId, fileOrDataUrl) {
   return data.publicUrl;
 }
 
-/* ── STUDENT-FACING CATALOG ────────────────────────────────── */
+/* ── STUDENT-FACING CATALOG & PUBLIC PROFILES ──────────────── */
 
 async function getPublishedCourses() {
+  const supabase = getSupabase();
   const { data: courses, error } = await supabase
     .from('courses')
     .select('*')
@@ -183,8 +197,8 @@ function mapPublicProfile(p) {
 
 async function getPublicProfile(instructorId) {
   if (!instructorId) return null;
+  const supabase = getSupabase();
 
-  // 1. Prefer the SECURITY DEFINER RPC (reads full public fields from profiles)
   try {
     const { data, error } = await supabase.rpc('get_public_instructor_profile', {
       p_instructor_id: instructorId,
@@ -196,7 +210,6 @@ async function getPublicProfile(instructorId) {
     console.warn('get_public_instructor_profile RPC fallback:', err);
   }
 
-  // 2. Fallback to public_profiles view/table
   const { data, error } = await supabase
     .from('public_profiles')
     .select('*')
@@ -217,6 +230,7 @@ async function scheduleMeeting({
   title = null,
   agenda = '',
 }) {
+  const supabase = getSupabase();
   const { data, error } = await supabase.rpc('schedule_meeting', {
     p_course_id: courseId || null,
     p_student_id: studentId || null,
@@ -231,6 +245,7 @@ async function scheduleMeeting({
 }
 
 async function getScheduledMeetingsForInstructor(instructorId) {
+  const supabase = getSupabase();
   const { data, error } = await supabase
     .from('meetings')
     .select('*')
@@ -252,6 +267,7 @@ async function getScheduledMeetingsForInstructor(instructorId) {
 }
 
 async function attachMeetingLink(meetingId, meetLink) {
+  const supabase = getSupabase();
   const { error } = await supabase.rpc('attach_meeting_link', {
     p_meeting_id: meetingId,
     p_meet_link: meetLink,
@@ -260,6 +276,7 @@ async function attachMeetingLink(meetingId, meetLink) {
 }
 
 async function deleteMeeting(meetingId) {
+  const supabase = getSupabase();
   const { error: nErr } = await supabase
     .from('student_notifications')
     .delete()
@@ -303,6 +320,7 @@ function mapAssignmentRow(a) {
 }
 
 async function getAssignments(instructorId) {
+  const supabase = getSupabase();
   const { data, error } = await supabase
     .from('assignments')
     .select('*')
@@ -313,6 +331,7 @@ async function getAssignments(instructorId) {
 }
 
 async function saveAssignment(instructorId, assignmentData, assignmentId = null) {
+  const supabase = getSupabase();
   const payload = {
     title: assignmentData.title,
     course: assignmentData.course,
@@ -340,11 +359,13 @@ async function saveAssignment(instructorId, assignmentData, assignmentId = null)
 }
 
 async function deleteAssignmentDoc(assignmentId) {
+  const supabase = getSupabase();
   const { error } = await supabase.from('assignments').delete().eq('id', assignmentId);
   if (error) throw error;
 }
 
 async function updateSubmissions(assignmentId, submissions) {
+  const supabase = getSupabase();
   const { error } = await supabase.from('assignments').update({ submissions }).eq('id', assignmentId);
   if (error) throw error;
 }
@@ -352,6 +373,7 @@ async function updateSubmissions(assignmentId, submissions) {
 /* ── STUDENTS, AGGREGATED FROM ENROLLMENTS ─────────────────── */
 
 async function getStudentsForInstructor(instructorId) {
+  const supabase = getSupabase();
   const { data: courses, error: cErr } = await supabase
     .from('courses')
     .select('id, title')
@@ -424,6 +446,7 @@ async function getStudentsForInstructor(instructorId) {
 /* ── STUDENT-FACING ASSIGNMENTS & FILE UPLOAD ───────────────── */
 
 async function uploadAssignmentFile(assignmentId, studentId, file) {
+  const supabase = getSupabase();
   if (!file) throw new Error('No file selected.');
   const safeName = (file.name || 'submission')
     .replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -443,6 +466,7 @@ async function uploadAssignmentFile(assignmentId, studentId, file) {
 }
 
 async function getAssignmentsForStudent(studentId) {
+  const supabase = getSupabase();
   const { data: enrollments, error: eErr } = await supabase
     .from('enrollments')
     .select('course_title')
@@ -468,6 +492,7 @@ async function getAssignmentsForStudent(studentId) {
 }
 
 async function submitStudentAssignment(assignmentId, studentId, submission) {
+  const supabase = getSupabase();
   const { data, error } = await supabase.rpc('submit_assignment', {
     p_assignment_id: assignmentId,
     p_text: submission.text || '',
