@@ -1711,3 +1711,43 @@ nav::after {
     .row-actions { flex-direction: column; align-items: stretch; gap: var(--spacing-50); }
     .action-btn { min-height: 36px; }
 }
+
+/* ══ INSTRUCTOR FILE PREVIEW STYLES ══ */
+.sub-file-link {
+    padding: var(--spacing-50) var(--spacing-100);
+    background: var(--surface-info-subtle);
+    color: var(--text-info);
+    border: 1px solid var(--core-primary-200);
+    border-radius: var(--radius-6);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 200ms var(--ease-smooth);
+}
+.sub-file-link:hover { background: var(--core-primary-100); }
+
+.sp-media-preview {
+    margin-top: var(--spacing-100);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-8);
+    overflow: hidden;
+    background: var(--surface-primary);
+}
+.sp-media-preview[hidden] { display: none; }
+
+.sp-media-img {
+    display: block;
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    background: var(--surface-canvas);
+}
+
+.sp-media-pdf {
+    display: block;
+    width: 100%;
+    height: 260px;
+    border: none;
+}
