@@ -216,27 +216,44 @@
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg> Verified instructor
             </span>
         </div>
+
         <div class="inst-header">
             <img src="" alt="Instructor" id="instAvatar" class="inst-avatar">
             <div class="inst-header-text">
                 <h2 id="instName">Instructor name</h2>
-                <p class="inst-title" id="instTitle">Senior instructor</p>
+                <p class="inst-title" id="instTitle">Talent Flow Instructor</p>
+                <p class="inst-location" id="instLocation" hidden></p>
             </div>
         </div>
 
-        <div class="inst-body">
-            <div class="inst-section">
+        <div class="inst-stats-strip">
+            <div class="inst-stat-tile">
+                <span class="inst-stat-val" id="instCoursesCount">0</span>
+                <span class="inst-stat-lbl">Courses</span>
+            </div>
+            <div class="inst-stat-tile">
+                <span class="inst-stat-val" id="instLessonsCount">0</span>
+                <span class="inst-stat-lbl">Lessons</span>
+            </div>
+            <div class="inst-stat-tile">
+                <span class="inst-stat-val" id="instExpBadge">—</span>
+                <span class="inst-stat-lbl">Experience</span>
+            </div>
+        </div>
+
+        <div class="inst-body" id="instProfileBody">
+            <div class="inst-section-card">
                 <p class="inst-section-label">About the instructor</p>
-                <p class="inst-bio" id="instBio">Experienced educator committed to teaching and mentoring students.</p>
+                <p class="inst-bio" id="instBio"></p>
             </div>
 
             <div class="inst-details-grid">
                 <div class="inst-detail-card" id="instExpertiseBox">
-                    <span class="inst-detail-label">Expertise</span>
+                    <span class="inst-detail-label">Areas of expertise</span>
                     <div class="inst-tags" id="instExpertisePills"></div>
                 </div>
                 <div class="inst-detail-card" id="instEduBox">
-                    <span class="inst-detail-label">Background and experience</span>
+                    <span class="inst-detail-label">Education &amp; background</span>
                     <p class="inst-detail-val" id="instEducation">—</p>
                 </div>
             </div>
@@ -244,7 +261,9 @@
             <div class="inst-links-row" id="instSocialLinks"></div>
 
             <div class="inst-section">
-                <p class="inst-section-label">Courses taught by this instructor</p>
+                <div class="inst-section-head">
+                    <p class="inst-section-label">Courses taught by this instructor</p>
+                </div>
                 <div class="inst-courses-list" id="instCoursesList"></div>
             </div>
         </div>
