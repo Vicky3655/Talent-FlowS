@@ -213,16 +213,16 @@
 
             <!-- STEP 2 – Materials -->
             <div class="modal-step" data-step="2">
-                <p class="step-hint">Upload PDFs, slides, videos, or any files students will access.</p>
+                <p class="step-hint">Upload PDFs, Word/PowerPoint documents, videos, or any files students will access in Talent Flow.</p>
 
                 <div class="file-drop-zone" id="file-drop-zone">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="drop-icon">
                         <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
                     </svg>
                     <p>Drag and drop files here</p>
-                    <span>PDF, DOC, PPT, MP4, ZIP up to 200 MB each</span>
+                    <span>PDF, DOC, DOCX, PPT, XLSX, MP4, WebM, ZIP, Images up to 200 MB each</span>
                     <button class="browse-btn" id="browse-files-btn" type="button">Browse files</button>
-                    <input type="file" id="f-materials" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.zip,.png,.jpg" hidden>
+                    <input type="file" id="f-materials" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.mp4,.webm,.mov,.zip,.png,.jpg,.jpeg,.webp" hidden>
                 </div>
 
                 <div class="uploaded-files-list" id="uploaded-files-list"></div>
@@ -286,7 +286,7 @@
                         </svg>
                         Add files
                     </button>
-                    <input type="file" id="drawer-file-input" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.zip,.png,.jpg" hidden>
+                    <input type="file" id="drawer-file-input" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.mp4,.webm,.mov,.zip,.png,.jpg,.jpeg,.webp" hidden>
                 </div>
                 <div class="drawer-files" id="drawer-files"></div>
             </div>
