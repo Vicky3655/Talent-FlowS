@@ -3,14 +3,16 @@
    instructor-assignments.js
 ═══════════════════════════════════════════════════════════ */
 
-function waitForTalentFlowAuth(timeoutMs = 8000) {
-    if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
+function waitForDependencies(timeoutMs = 8000) {
+    if (window.TalentFlowAuth && window.TalentFlowData) {
+        return Promise.resolve({ auth: window.TalentFlowAuth, data: window.TalentFlowData });
+    }
     return new Promise((resolve) => {
         const start = Date.now();
         const timer = setInterval(() => {
-            if (window.TalentFlowAuth) {
+            if (window.TalentFlowAuth && window.TalentFlowData) {
                 clearInterval(timer);
-                resolve(window.TalentFlowAuth);
+                resolve({ auth: window.TalentFlowAuth, data: window.TalentFlowData });
             } else if (Date.now() - start > timeoutMs) {
                 clearInterval(timer);
                 resolve(null);
@@ -96,8 +98,8 @@ async function init() {
     applyProfileToNav();
     renderTableSkeleton();
 
-    const auth = await waitForTalentFlowAuth();
-    if (!auth) {
+    const deps = await waitForDependencies();
+    if (!deps) {
         hasLoadError = true;
         showToast('Could not connect. Please refresh the page.', 'error');
         render();
@@ -106,7 +108,7 @@ async function init() {
 
     let user;
     try {
-        user = await auth.requireAuth();
+        user = await deps.auth.requireAuth();
     } catch (err) {
         console.error('Auth check failed:', err);
         return;
@@ -401,7 +403,9 @@ function openEditModal(id) {
     document.getElementById('f-dueDate').value      = a.dueDate;
     document.getElementById('f-maxScore').value     = a.maxScore || 100;
     document.getElementById('f-status').value       = a.status;
-    document.querySelector(`input[name="assignTo"][value="${a.assignTo || 'all'}"]`).checked = true;
+
+    const radio = document.querySelector(`input[name="assignTo"][value="${a.assignTo || 'all'}"]`);
+    if (radio) radio.checked = true;
 
     openModal('createModal');
 }
@@ -425,16 +429,36 @@ document.getElementById('createForm').addEventListener('submit', async e => {
         return;
     }
 
+    const deps = await waitForDependencies();
+    if (!deps) {
+        showToast('Still connecting. Please wait a moment and try again.', 'error');
+        return;
+    }
+
+    if (!currentInstructorId) {
+        try {
+            const user = await deps.auth.requireAuth();
+            if (user) currentInstructorId = user.uid;
+        } catch (err) {
+            console.error('Could not verify instructor session:', err);
+        }
+    }
+
+    if (!currentInstructorId) {
+        showToast('Your session expired. Please refresh and sign in again.', 'error');
+        return;
+    }
+
     const fd = new FormData(e.target);
 
     const assignmentData = {
         title,
         course,
-        instructions: fd.get('instructions'),
+        instructions: fd.get('instructions') || '',
         dueDate,
         maxScore:     parseInt(fd.get('maxScore'), 10) || 100,
-        assignTo:     fd.get('assignTo'),
-        status:       fd.get('status'),
+        assignTo:     fd.get('assignTo') || 'all',
+        status:       fd.get('status') || 'draft',
     };
 
     const submitBtn = document.getElementById('createSubmitBtn');
@@ -444,16 +468,16 @@ document.getElementById('createForm').addEventListener('submit', async e => {
 
     try {
         if (editingId) {
-            await TalentFlowData.saveAssignment(currentInstructorId, assignmentData, editingId);
+            await deps.data.saveAssignment(currentInstructorId, assignmentData, editingId);
             const a = assignments.find(x => x.id === editingId);
             if (a) Object.assign(a, assignmentData);
             showToast('Assignment updated.', 'success');
         } else {
-            const newId = await TalentFlowData.saveAssignment(currentInstructorId, {
+            const newId = await deps.data.saveAssignment(currentInstructorId, {
                 ...assignmentData,
                 submissions: [],
             });
-            assignments.push({ id: newId, ...assignmentData, submissions: [] });
+            assignments.unshift({ id: newId, instructorId: currentInstructorId, ...assignmentData, submissions: [] });
             showToast('Assignment created.', 'success');
         }
         render();
@@ -461,7 +485,8 @@ document.getElementById('createForm').addEventListener('submit', async e => {
         e.target.reset();
     } catch (err) {
         console.error('Saving assignment failed:', err);
-        showToast('Could not save. Please try again.', 'error');
+        const detail = err?.message ? ` (${err.message})` : '';
+        showToast(`Could not save${detail}`, 'error');
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalLabel;
