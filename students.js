@@ -473,8 +473,9 @@ viewGridBtn.addEventListener('click', () => {
     viewTableBtn.classList.remove('active');
     render();
 });
-
 /* ─── GOOGLE MEET SCHEDULER & PROFILE ACTIONS ────────────── */
+let SCHEDULED_MEETS = [];
+
 const meetOverlay       = document.getElementById('meetOverlay');
 const meetForm          = document.getElementById('meetForm');
 const meetTitleEl       = document.getElementById('meetTitle');
@@ -483,7 +484,16 @@ const meetCourseSelect  = document.getElementById('meetCourseSelect');
 const meetDateEl        = document.getElementById('meetDate');
 const meetTimeEl        = document.getElementById('meetTime');
 const meetDurationEl    = document.getElementById('meetDuration');
+const meetLinkEl        = document.getElementById('meetLinkInput');
 const meetAgendaEl      = document.getElementById('meetAgenda');
+const meetAlsoCalEl     = document.getElementById('meetAlsoCalendar');
+const meetSubmitBtn     = document.getElementById('meetSubmitBtn');
+
+const attachOverlay     = document.getElementById('attachLinkOverlay');
+const attachForm        = document.getElementById('attachLinkForm');
+const attachIdEl        = document.getElementById('attachMeetingId');
+const attachInfoEl      = document.getElementById('attachMeetingInfo');
+const attachInputEl     = document.getElementById('attachLinkInput');
 
 const profileOverlay    = document.getElementById('profileOverlay');
 const profileBody       = document.getElementById('profileBody');
@@ -491,6 +501,130 @@ const profileBody       = document.getElementById('profileBody');
 function toGoogleCalendarUtc(dateObj) {
     return dateObj.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
+
+function isValidMeetUrl(url) {
+    return /^https:\/\/([a-z0-9-]+\.)?(zoom\.us|meet\.google\.com)\/\S+$/i.test(String(url || '').trim());
+}
+
+function renderScheduledMeets() {
+    const section = document.getElementById('scheduledMeetsSection');
+    const listEl  = document.getElementById('scheduledMeetsList');
+    if (!section || !listEl) return;
+
+    const upcoming = (SCHEDULED_MEETS || []).filter(m => {
+        const endMs = new Date(m.scheduledAt).getTime() + ((m.durationMinutes || 30) + 30) * 60000;
+        return endMs >= Date.now();
+    });
+
+    if (!upcoming.length) {
+        section.hidden = true;
+        listEl.innerHTML = '';
+        return;
+    }
+
+    section.hidden = false;
+    listEl.innerHTML = upcoming.map(m => {
+        const courseTitle = COURSES.find(c => c.id === m.courseId)?.title || '';
+        const studentName = STUDENTS.find(s => s.id === m.studentId)?.name || '';
+        const audience = [courseTitle, studentName].filter(Boolean).join(' · ') || 'All enrolled students';
+        const when = new Date(m.scheduledAt).toLocaleString(undefined, {
+            weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+        });
+        const hasLink = isValidMeetUrl(m.meetLink);
+
+        return `
+        <div class="sm-card" data-meeting-id="${escapeHtml(m.id)}">
+            <div class="sm-card-top">
+                <div>
+                    <div class="sm-card-title">${escapeHtml(m.title)}</div>
+                    <div class="sm-card-meta">${escapeHtml(audience)} · ${escapeHtml(when)} (${m.durationMinutes} min)</div>
+                </div>
+                <span class="sm-status-pill ${hasLink ? 'ready' : 'pending'}">
+                    ${hasLink ? 'Link ready' : 'Awaiting link'}
+                </span>
+            </div>
+            <div class="sm-card-actions">
+                ${hasLink
+                    ? `<a class="sm-btn primary" href="${escapeHtml(m.meetLink)}" target="_blank" rel="noopener noreferrer">Open Meet</a>
+                       <button type="button" class="sm-btn" data-meet-action="attach" data-id="${escapeHtml(m.id)}">Update link</button>`
+                    : `<button type="button" class="sm-btn primary" data-meet-action="start-instant" data-id="${escapeHtml(m.id)}">Start Instant Meet</button>
+                       <button type="button" class="sm-btn" data-meet-action="attach" data-id="${escapeHtml(m.id)}">Attach link</button>`}
+                <button type="button" class="sm-btn danger" data-meet-action="cancel" data-id="${escapeHtml(m.id)}">Cancel</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+document.getElementById('scheduledMeetsList')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-meet-action]');
+    if (!btn) return;
+    const action = btn.dataset.meetAction;
+    const id = btn.dataset.id;
+    const meeting = SCHEDULED_MEETS.find(m => m.id === id);
+    if (!meeting) return;
+
+    if (action === 'start-instant') {
+        window.open('https://meet.google.com/new', '_blank', 'noopener,noreferrer');
+        openAttachModal(meeting);
+    } else if (action === 'attach') {
+        openAttachModal(meeting);
+    } else if (action === 'cancel') {
+        if (!confirm(`Cancel "${meeting.title}"?`)) return;
+        try {
+            await TalentFlowData.deleteMeeting(id);
+            SCHEDULED_MEETS = SCHEDULED_MEETS.filter(m => m.id !== id);
+            renderScheduledMeets();
+            showToast('Scheduled meeting cancelled.');
+        } catch (err) {
+            console.error('Cancelling meeting failed:', err);
+            showToast('Could not cancel meeting.');
+        }
+    }
+});
+
+function openAttachModal(meeting) {
+    attachIdEl.value = meeting.id;
+    attachInfoEl.textContent = `Paste the Google Meet URL for "${meeting.title}" so students can join right from their dashboard.`;
+    attachInputEl.value = meeting.meetLink || '';
+    attachOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => attachInputEl.focus(), 100);
+}
+
+function closeAttachModal() {
+    attachOverlay.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('attachLinkClose')?.addEventListener('click', closeAttachModal);
+document.getElementById('attachLinkCancel')?.addEventListener('click', closeAttachModal);
+attachOverlay?.addEventListener('click', e => { if (e.target === attachOverlay) closeAttachModal(); });
+
+attachForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = attachIdEl.value;
+    const link = attachInputEl.value.trim();
+    if (!isValidMeetUrl(link)) {
+        showToast('Enter a valid https://meet.google.com/... or Zoom link.');
+        return;
+    }
+
+    const submitBtn = document.getElementById('attachLinkSubmit');
+    submitBtn.disabled = true;
+    try {
+        await TalentFlowData.attachMeetingLink(id, link);
+        const m = SCHEDULED_MEETS.find(x => x.id === id);
+        if (m) m.meetLink = link;
+        renderScheduledMeets();
+        closeAttachModal();
+        showToast('Meet link broadcasted to students!');
+    } catch (err) {
+        console.error('Attaching Meet link failed:', err);
+        showToast(err?.message || 'Could not attach Meet link.');
+    } finally {
+        submitBtn.disabled = false;
+    }
+});
 
 function openMeetModal(student = null) {
     meetStudentSelect.innerHTML = '<option value="">General / all students</option>';
@@ -501,7 +635,7 @@ function openMeetModal(student = null) {
         meetStudentSelect.appendChild(opt);
     });
 
-    meetCourseSelect.innerHTML = '<option value="">No specific course</option>';
+    meetCourseSelect.innerHTML = '<option value="">All my courses</option>';
     COURSES.forEach(c => {
         const opt = document.createElement('option');
         opt.value = c.id;
@@ -531,7 +665,9 @@ function openMeetModal(student = null) {
     meetDateEl.value = `${yyyy}-${mm}-${dd}`;
     meetTimeEl.value = `${hh}:00`;
     meetDurationEl.value = '30';
+    if (meetLinkEl) meetLinkEl.value = '';
     meetAgendaEl.value = '';
+    if (meetAlsoCalEl) meetAlsoCalEl.checked = false;
 
     meetOverlay.classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -563,15 +699,22 @@ meetStudentSelect.addEventListener('change', () => {
     }
 });
 
-meetForm.addEventListener('submit', e => {
+meetForm.addEventListener('submit', async e => {
     e.preventDefault();
     const title = meetTitleEl.value.trim() || 'Talent Flow Google Meet';
     const dateVal = meetDateEl.value;
     const timeVal = meetTimeEl.value;
     const durationMin = parseInt(meetDurationEl.value, 10) || 30;
+    const rawLink = (meetLinkEl?.value || '').trim();
+    const agenda = meetAgendaEl.value.trim();
 
     if (!dateVal || !timeVal) {
         showToast('Please select a valid date and time.');
+        return;
+    }
+
+    if (rawLink && !isValidMeetUrl(rawLink)) {
+        showToast('Please enter a valid https://meet.google.com/... or Zoom link (or leave blank).');
         return;
     }
 
@@ -582,93 +725,45 @@ meetForm.addEventListener('submit', e => {
     const student = STUDENTS.find((s, i) => getStudentKey(s, i) === selectedKey);
     const course  = COURSES.find(c => c.id === meetCourseSelect.value);
 
-    const detailsParts = [];
-    if (student) detailsParts.push(`Student: ${student.name}`);
-    if (course)  detailsParts.push(`Course: ${course.title}`);
-    if (meetAgendaEl.value.trim()) detailsParts.push(`\nAgenda:\n${meetAgendaEl.value.trim()}`);
-    detailsParts.push('\nScheduled via Talent Flow. Click "Add Google Meet video conferencing" in Google Calendar.');
+    meetSubmitBtn.disabled = true;
 
-    const params = new URLSearchParams({
-        action: 'TEMPLATE',
-        text: title,
-        dates: `${toGoogleCalendarUtc(start)}/${toGoogleCalendarUtc(end)}`,
-        details: detailsParts.join('\n'),
-        crm: 'AVAILABLE',
-    });
-    if (student?.email) {
-        params.set('add', student.email);
-    }
+    try {
+        await TalentFlowData.scheduleMeeting({
+            courseId: course?.id || null,
+            studentId: student?.id || null,
+            meetLink: rawLink,
+            scheduledAt: start.toISOString(),
+            durationMinutes: durationMin,
+            title,
+            agenda,
+        });
 
-    const calUrl = `https://calendar.google.com/calendar/render?${params.toString()}`;
-    window.open(calUrl, '_blank', 'noopener,noreferrer');
-    closeMeetModal();
-    showToast(`Google Calendar opened to schedule "${title}"`);
-});
+        SCHEDULED_MEETS = await TalentFlowData.getScheduledMeetingsForInstructor(currentInstructorId);
+        renderScheduledMeets();
+        closeMeetModal();
 
-function openProfileModal(student) {
-    const statusLabel = student.status === 'at-risk'
-        ? 'At risk'
-        : student.status.charAt(0).toUpperCase() + student.status.slice(1);
-    const coursesHtml = (student.courseTitles || []).length
-        ? student.courseTitles.map(t => `<span class="profile-course-tag">${escapeHtml(t)}</span>`).join('')
-        : '<span style="font-size:14px;color:var(--text-tertiary)">Not enrolled in any course</span>';
+        if (meetAlsoCalEl?.checked) {
+            const detailsParts = [];
+            if (student) detailsParts.push(`Student: ${student.name}`);
+            if (course)  detailsParts.push(`Course: ${course.title}`);
+            if (rawLink) detailsParts.push(`Meet Link: ${rawLink}`);
+            if (agenda)  detailsParts.push(`\nAgenda:\n${agenda}`);
+            const params = new URLSearchParams({
+                action: 'TEMPLATE',
+                text: title,
+                dates: `${toGoogleCalendarUtc(start)}/${toGoogleCalendarUtc(end)}`,
+                details: detailsParts.join('\n'),
+                crm: 'AVAILABLE',
+            });
+            window.open(`https://calendar.google.com/calendar/render?${params.toString()}`, '_blank', 'noopener,noreferrer');
+        }
 
-    profileBody.innerHTML = `
-        <div class="profile-top">
-            ${avatarHtml(student, 48)}
-            <div style="min-width:0;flex:1">
-                <div class="profile-name">${escapeHtml(student.name)}</div>
-                <div class="profile-meta">${escapeHtml(student.email || 'Enrolled learner')}</div>
-                <div style="margin-top:8px"><span class="status-pill ${escapeHtml(student.status)}">${escapeHtml(statusLabel)}</span></div>
-            </div>
-        </div>
-        <div class="profile-stats">
-            <div class="profile-stat-box">
-                <div class="profile-stat-val" style="color:${gradeColor(student.grade || 0)}">${student.grade !== null && student.grade !== undefined ? student.grade + '%' : '—'}</div>
-                <div class="profile-stat-lbl">Average grade</div>
-            </div>
-            <div class="profile-stat-box">
-                <div class="profile-stat-val">${(student.courseIds || []).length}</div>
-                <div class="profile-stat-lbl">Courses</div>
-            </div>
-            <div class="profile-stat-box">
-                <div class="profile-stat-val" style="font-size:14px;line-height:28px;color:var(--text-tertiary)">${formatDateShort(student.enrolledAt)}</div>
-                <div class="profile-stat-lbl">Enrolled</div>
-            </div>
-        </div>
-        <div class="field-label">Enrolled courses</div>
-        <div class="profile-courses-list">${coursesHtml}</div>
-        <div class="profile-actions">
-            <button type="button" class="btn-modal-cancel" id="profileCloseAction">Close</button>
-            <button type="button" class="btn-meet" id="profileMeetAction">
-                ${GMEET_SVG}
-                <span>Schedule Meet</span>
-            </button>
-        </div>
-    `;
-
-    profileBody.querySelector('#profileCloseAction').addEventListener('click', closeProfileModal);
-    profileBody.querySelector('#profileMeetAction').addEventListener('click', () => {
-        closeProfileModal();
-        openMeetModal(student);
-    });
-
-    profileOverlay.classList.add('open');
-    document.body.style.overflow = 'hidden';
-}
-
-function closeProfileModal() {
-    profileOverlay.classList.remove('open');
-    document.body.style.overflow = '';
-}
-
-document.getElementById('profileModalClose').addEventListener('click', closeProfileModal);
-profileOverlay.addEventListener('click', e => { if (e.target === profileOverlay) closeProfileModal(); });
-
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-        if (meetOverlay.classList.contains('open')) closeMeetModal();
-        if (profileOverlay.classList.contains('open')) closeProfileModal();
+        showToast(`"${title}" scheduled and students notified!`);
+    } catch (err) {
+        console.error('Scheduling meeting failed:', err);
+        showToast(err?.message || 'Could not schedule meeting. Please try again.');
+    } finally {
+        meetSubmitBtn.disabled = false;
     }
 });
 
@@ -1161,12 +1256,14 @@ async function loadStudentsAndRender() {
     renderLoadingSkeleton();
 
     try {
-        const [courses, students] = await Promise.all([
+        const [courses, students, meetings] = await Promise.all([
             TalentFlowData.getCourses(currentInstructorId),
             TalentFlowData.getStudentsForInstructor(currentInstructorId),
+            TalentFlowData.getScheduledMeetingsForInstructor(currentInstructorId).catch(() => []),
         ]);
         COURSES = courses.map(c => ({ id: c.id, title: c.title }));
         STUDENTS = students;
+        SCHEDULED_MEETS = meetings;
     } catch (err) {
         console.error('Loading students failed:', err);
         hasLoadError = true;
@@ -1174,6 +1271,7 @@ async function loadStudentsAndRender() {
 
     renderStatCards();
     populateCourseFilter();
+    renderScheduledMeets();
     render();
 }
 
