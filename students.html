@@ -374,8 +374,7 @@
 
     </div>
 </div>
-
-<!-- ══ GOOGLE MEET MODAL ══ -->
+    <!-- ══ GOOGLE MEET MODAL ══ -->
 <div class="modal-overlay" id="meetOverlay" role="dialog" aria-modal="true" aria-labelledby="meetModalTitle">
     <div class="modal" id="meetModal">
         <div class="modal-head">
@@ -388,7 +387,7 @@
                 </span>
                 <div>
                     <h2 class="modal-title" id="meetModalTitle">Schedule Google Meet</h2>
-                    <p class="meet-subtitle">Set up a video session via Google Calendar and Meet</p>
+                    <p class="meet-subtitle">Schedule in Talent Flow first so students are notified before the session starts</p>
                 </div>
             </div>
             <button class="modal-close" id="meetModalClose" aria-label="Close">
@@ -437,26 +436,66 @@
             </div>
 
             <div class="modal-field">
+                <div class="meet-link-label-row">
+                    <label class="field-label" for="meetLinkInput">Google Meet link <span class="field-hint">(optional — can attach when starting)</span></label>
+                    <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" class="meet-get-link">Generate Meet link</a>
+                </div>
+                <input type="url" id="meetLinkInput" class="modal-input" placeholder="https://meet.google.com/xxx-xxxx-xxx">
+            </div>
+
+            <div class="modal-field">
                 <label class="field-label" for="meetAgenda">Agenda and notes <span class="field-hint">(optional)</span></label>
                 <textarea id="meetAgenda" class="msg-area" placeholder="Topics to discuss, assignment review, or office hours notes"></textarea>
             </div>
 
+            <label class="meet-cal-check">
+                <input type="checkbox" id="meetAlsoCalendar">
+                <span>Also open Google Calendar to save this event</span>
+            </label>
+
             <div class="modal-divider"></div>
             <div class="modal-foot meet-foot">
-                <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" class="btn-instant-meet">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14M5 18h8a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Instant Meet
-                </a>
+                <span class="meet-foot-hint">Students get an immediate dashboard alert</span>
                 <div class="modal-actions">
                     <button type="button" class="btn-modal-cancel" id="meetModalCancel">Cancel</button>
                     <button type="submit" class="btn-modal-send btn-meet-submit" id="meetSubmitBtn">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10Zm0-12H5V6h14v2Z" fill="currentColor"/>
-                        </svg>
-                        <span>Schedule in Google</span>
+                        <span>Schedule &amp; notify</span>
                     </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ══ ATTACH INSTANT MEET LINK MODAL ══ -->
+<div class="modal-overlay" id="attachLinkOverlay" role="dialog" aria-modal="true" aria-labelledby="attachLinkTitle">
+    <div class="modal">
+        <div class="modal-head">
+            <h2 class="modal-title" id="attachLinkTitle">Start Instant Meet</h2>
+            <button class="modal-close" id="attachLinkClose" aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <form id="attachLinkForm" class="modal-panel">
+            <input type="hidden" id="attachMeetingId">
+            <p class="meet-subtitle" id="attachMeetingInfo" style="margin-bottom:16px;"></p>
+
+            <div class="modal-field">
+                <div class="meet-link-label-row">
+                    <label class="field-label" for="attachLinkInput">Paste Instant Meet link</label>
+                    <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" class="meet-get-link">Open meet.google.com/new</a>
+                </div>
+                <input type="url" id="attachLinkInput" class="modal-input" placeholder="https://meet.google.com/abc-defg-hij" required>
+            </div>
+
+            <div class="modal-divider"></div>
+            <div class="modal-foot meet-foot">
+                <span class="meet-foot-hint">Updates students' Join button live</span>
+                <div class="modal-actions">
+                    <button type="button" class="btn-modal-cancel" id="attachLinkCancel">Cancel</button>
+                    <button type="submit" class="btn-modal-send btn-meet-submit" id="attachLinkSubmit">Broadcast link</button>
                 </div>
             </div>
         </form>
