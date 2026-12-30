@@ -926,24 +926,31 @@ nav::after {
 }
 .close-modal-btn:hover { background: var(--action-secondary-hover); }
 
-/* ══ PUBLIC INSTRUCTOR PROFILE MODAL (Flat banner) ══ */
-.instructor-modal-box { padding: 0; overflow-y: auto; }
+/* ══ PUBLIC INSTRUCTOR PROFILE MODAL (UPGRADED CARD UI) ══ */
+.instructor-modal-box {
+    max-width: 580px;
+    padding: 0;
+    overflow-y: auto;
+}
 
 .inst-banner {
-    height: 88px;
+    height: 100px;
     background: var(--surface-info);
+    background-image: radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.14) 0, rgba(255, 255, 255, 0.14) 24px, transparent 25px),
+                      radial-gradient(circle at 86% 75%, rgba(255, 255, 255, 0.10) 0, rgba(255, 255, 255, 0.10) 36px, transparent 37px);
     position: relative;
-    padding: var(--spacing-200) var(--spacing-600) var(--spacing-200) var(--spacing-200);
+    padding: var(--spacing-200) var(--spacing-600) var(--spacing-200) var(--spacing-300);
     display: flex;
-    justify-content: flex-end;
+    justify-content: flex-start;
     align-items: flex-start;
 }
+
 .inst-verified-badge {
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-50);
     background: var(--surface-info-deep);
-    border: 1px solid var(--surface-info-strong);
+    border: 1px solid rgba(255, 255, 255, 0.22);
     color: var(--text-inverted);
     font-size: 12px;
     line-height: 16px;
@@ -954,7 +961,7 @@ nav::after {
 
 .modal#instructorProfileModal .modal-close {
     background: var(--surface-info-deep);
-    border-color: var(--surface-info-strong);
+    border-color: rgba(255, 255, 255, 0.22);
     color: var(--icon-inverted);
 }
 .modal#instructorProfileModal .modal-close:hover {
@@ -966,24 +973,90 @@ nav::after {
     align-items: flex-end;
     gap: var(--spacing-200);
     padding: 0 var(--spacing-300);
-    margin-top: -36px;
+    margin-top: -40px;
     margin-bottom: var(--spacing-200);
     position: relative;
 }
 
 .inst-avatar {
-    width: 72px;
-    height: 72px;
+    width: 84px;
+    height: 84px;
     border-radius: var(--radius-full);
     object-fit: cover;
     border: 4px solid var(--surface-primary);
     background: var(--surface-info-subtle);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
     flex-shrink: 0;
 }
 
-.inst-header-text { min-width: 0; }
-.inst-header-text h2 { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--text-primary); }
-.inst-title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-info); margin-top: var(--spacing-25); }
+.inst-header-text {
+    min-width: 0;
+    padding-bottom: 4px;
+}
+
+.inst-header-text h2 {
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.inst-title {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--text-info);
+    margin-top: 2px;
+}
+
+.inst-location {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    margin-top: 4px;
+}
+.inst-location[hidden] { display: none; }
+
+/* 3-Column Quick Stats Strip */
+.inst-stats-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-100);
+    padding: 0 var(--spacing-300);
+    margin-bottom: var(--spacing-200);
+}
+
+.inst-stat-tile {
+    background: var(--surface-primary-subtle);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-12);
+    padding: var(--spacing-100);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+}
+
+.inst-stat-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.inst-stat-lbl {
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
 
 .inst-body {
     padding: 0 var(--spacing-300) var(--spacing-300);
@@ -992,33 +1065,68 @@ nav::after {
     gap: var(--spacing-200);
 }
 
-.inst-section-label {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 600;
-    color: var(--text-tertiary);
-    margin-bottom: var(--spacing-75);
-}
-
-.inst-bio { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
-
-.inst-details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-100); }
-
-.inst-detail-card {
+.inst-section-card {
     background: var(--surface-primary-subtle);
     border: 1px solid var(--border-primary);
     border-radius: var(--radius-12);
-    padding: var(--spacing-100);
+    padding: var(--spacing-200);
 }
-.inst-detail-label {
+
+.inst-section-label {
     font-size: 12px;
     line-height: 16px;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: var(--spacing-75);
+}
+
+.inst-bio {
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--text-secondary);
+    white-space: pre-line;
+}
+.inst-bio.is-empty {
+    color: var(--text-tertiary);
+    font-style: italic;
+}
+
+.inst-details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-100);
+}
+
+.inst-detail-card {
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-12);
+    padding: var(--spacing-100) var(--spacing-200);
+}
+
+.inst-detail-label {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
     margin-bottom: var(--spacing-75);
     display: block;
 }
-.inst-detail-val { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-primary); }
+
+.inst-detail-val {
+    font-size: 13.5px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+.inst-detail-val.is-empty {
+    color: var(--text-tertiary);
+    font-weight: 400;
+}
 
 .inst-tags { display: flex; flex-wrap: wrap; gap: var(--spacing-50); }
 .inst-tag {
@@ -1028,27 +1136,31 @@ nav::after {
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
-    padding: var(--spacing-25) var(--spacing-75);
-    border-radius: var(--radius-6);
+    padding: 3px 9px;
+    border-radius: var(--radius-full);
 }
 
-.inst-links-row { display: flex; gap: var(--spacing-100); flex-wrap: wrap; }
+.inst-links-row { display: flex; gap: var(--spacing-75); flex-wrap: wrap; }
 .inst-social-btn {
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-75);
     padding: var(--spacing-75) var(--spacing-100);
-    background: var(--action-secondary);
+    background: var(--surface-primary);
     border: 1px solid var(--border-secondary);
-    color: var(--text-primary);
+    color: var(--text-secondary);
     border-radius: var(--radius-8);
-    font-size: 12px;
+    font-size: 12.5px;
     line-height: 16px;
     font-weight: 600;
     text-decoration: none;
-    transition: background 300ms var(--ease-smooth);
+    transition: background 250ms var(--ease-smooth), border-color 250ms var(--ease-smooth), color 250ms var(--ease-smooth);
 }
-.inst-social-btn:hover { background: var(--action-secondary-hover); }
+.inst-social-btn:hover {
+    background: var(--surface-info-subtle);
+    border-color: var(--border-action-primary);
+    color: var(--text-info);
+}
 
 .inst-courses-list { display: flex; flex-direction: column; gap: var(--spacing-75); }
 .inst-course-item {
@@ -1058,21 +1170,46 @@ nav::after {
     padding: var(--spacing-100);
     background: var(--surface-primary);
     border: 1px solid var(--border-primary);
-    border-radius: var(--radius-8);
+    border-radius: var(--radius-12);
     text-decoration: none;
     color: inherit;
     cursor: pointer;
-    transition: border-color 300ms var(--ease-smooth), background 300ms var(--ease-smooth);
+    transition: border-color 250ms var(--ease-smooth), background 250ms var(--ease-smooth);
 }
 .inst-course-item:hover,
-.inst-course-item:focus-visible { border-color: var(--border-action-primary); background: var(--surface-primary-hover); }
-.inst-course-thumb { width: 44px; height: 36px; border-radius: var(--radius-6); object-fit: cover; background: var(--surface-secondary); flex-shrink: 0; }
-.inst-course-title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.inst-course-lessons { font-size: 12px; line-height: 16px; color: var(--text-tertiary); font-weight: 500; flex-shrink: 0; }
+.inst-course-item:focus-visible {
+    border-color: var(--border-action-primary);
+    background: var(--surface-info-subtle);
+}
+.inst-course-thumb { width: 48px; height: 38px; border-radius: var(--radius-6); object-fit: cover; background: var(--surface-secondary); flex-shrink: 0; }
+.inst-course-info { flex: 1; min-width: 0; }
+.inst-course-title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.inst-course-lessons { font-size: 12px; line-height: 16px; color: var(--text-tertiary); font-weight: 500; }
+.inst-course-badge {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    background: var(--surface-secondary);
+    color: var(--text-secondary);
+    flex-shrink: 0;
+}
+.inst-course-badge.enrolled {
+    background: var(--surface-success-subtle);
+    color: var(--text-success);
+    border: 1px solid var(--core-green-100);
+}
 .inst-course-item .inst-course-chevron { color: var(--icon-subtle); flex-shrink: 0; }
 
-.inst-modal-footer {
-    padding: 0 var(--spacing-300) var(--spacing-300);
+.inst-modal-footer { padding: 0 var(--spacing-300) var(--spacing-300); }
+
+@media (max-width: 768px) {
+    .inst-stats-strip { padding: 0 var(--spacing-200); }
+    .inst-header { padding: 0 var(--spacing-200); }
+    .inst-body { padding: 0 var(--spacing-200) var(--spacing-200); }
+    .inst-modal-footer { padding: 0 var(--spacing-200) var(--spacing-300); }
+    .inst-details-grid { grid-template-columns: 1fr; }
 }
 
 /* ══ LOADING SKELETON & EMPTY / ERROR STATES ══ */
