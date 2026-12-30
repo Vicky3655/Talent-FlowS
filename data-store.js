@@ -120,38 +120,68 @@ async function getPublishedCourses() {
     };
   });
 }
+/* ── MEETINGS (GOOGLE MEET / ZOOM) ───────────────────────── */
 
-/* ── MEETINGS (ZOOM / GOOGLE MEET) ─────────────────────────── */
-
-async function scheduleMeeting({ courseId, meetLink, scheduledAt, durationMinutes = 60, title = null }) {
+async function scheduleMeeting({
+  courseId = null,
+  studentId = null,
+  meetLink = '',
+  scheduledAt,
+  durationMinutes = 30,
+  title = null,
+  agenda = '',
+}) {
   const { data, error } = await supabase.rpc('schedule_meeting', {
-    p_course_id: courseId,
-    p_meet_link: meetLink,
+    p_course_id: courseId || null,
+    p_student_id: studentId || null,
+    p_meet_link: meetLink || '',
     p_scheduled_at: scheduledAt,
     p_duration_minutes: durationMinutes,
     p_title: title,
+    p_agenda: agenda || '',
   });
   if (error) throw error;
   return data;
 }
 
-async function getMeetingsForCourse(courseId) {
+async function getScheduledMeetingsForInstructor(instructorId) {
   const { data, error } = await supabase
     .from('meetings')
     .select('*')
-    .eq('course_id', courseId)
+    .eq('instructor_id', instructorId)
     .order('scheduled_at', { ascending: true });
   if (error) throw error;
   return (data || []).map((m) => ({
     id: m.id,
     courseId: m.course_id,
+    studentId: m.student_id,
     instructorId: m.instructor_id,
     title: m.title,
-    meetLink: m.meet_link,
+    agenda: m.agenda || '',
+    meetLink: m.meet_link || '',
     scheduledAt: m.scheduled_at,
     durationMinutes: m.duration_minutes,
     createdAt: m.created_at,
   }));
+}
+
+async function attachMeetingLink(meetingId, meetLink) {
+  const { error } = await supabase.rpc('attach_meeting_link', {
+    p_meeting_id: meetingId,
+    p_meet_link: meetLink,
+  });
+  if (error) throw error;
+}
+
+async function deleteMeeting(meetingId) {
+  const { error: nErr } = await supabase
+    .from('student_notifications')
+    .delete()
+    .eq('meeting_id', meetingId);
+  if (nErr) console.error('Could not remove meeting notifications:', nErr);
+
+  const { error } = await supabase.from('meetings').delete().eq('id', meetingId);
+  if (error) throw error;
 }
 
 /* ── INSTRUCTOR ASSIGNMENTS ──────────────────────────────────── */
