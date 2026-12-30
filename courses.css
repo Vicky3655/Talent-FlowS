@@ -1729,3 +1729,33 @@ nav::after {
 @keyframes fadeInCard {
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* ── DELETE COURSE & MATERIAL OPEN BUTTONS ── */
+.card-action-btn.danger {
+    background: var(--surface-error-subtle);
+    border-color: var(--core-red-100);
+    color: var(--text-error);
+    flex: 0 0 auto;
+    padding: var(--spacing-75) var(--spacing-100);
+}
+.card-action-btn.danger:hover {
+    background: var(--core-red-100);
+    border-color: var(--border-error);
+    color: var(--core-red-600);
+}
+
+.file-open-link {
+    padding: 4px 8px;
+    border-radius: var(--radius-6);
+    background: var(--surface-info-subtle);
+    border: 1px solid var(--core-primary-200);
+    color: var(--text-info);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+.file-open-link:hover {
+    background: var(--core-primary-100);
+}
