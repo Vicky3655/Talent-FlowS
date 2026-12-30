@@ -576,75 +576,82 @@ function closeCourseMaterialsModal() {
         document.body.style.overflow = '';
     }
 }
+function formatExperienceText(exp) {
+    if (exp === null || exp === undefined || String(exp).trim() === '') return '';
+    const s = String(exp).trim();
+    return /^\d+$/.test(s) ? `${s} yr${s === '1' ? '' : 's'}` : s;
+}
 
-/* ── PUBLIC INSTRUCTOR PROFILE MODAL ── */
+function normalizeExternalUrl(url) {
+    const s = String(url || '').trim();
+    if (!s || s === '#') return '';
+    const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+    try {
+        const parsed = new URL(withProto);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
+/* ── PUBLIC INSTRUCTOR PROFILE MODAL (DATABASE-SYNCED) ── */
 async function openInstructorProfileModal(courseId) {
     const course = allCourses.find(c => c.id === courseId);
     if (!course) return;
 
-    let profile = {};
-    if (course.instructorId && window.TalentFlowData?.getPublicProfile) {
-        try {
-            profile = await window.TalentFlowData.getPublicProfile(course.instructorId) || {};
-        } catch (err) {
-            console.error('Could not fetch instructor public profile:', err);
-        }
-    }
+    const modal       = document.getElementById('instructorProfileModal');
+    const nameEl      = document.getElementById('instName');
+    const titleEl     = document.getElementById('instTitle');
+    const locEl       = document.getElementById('instLocation');
+    const avatarEl    = document.getElementById('instAvatar');
+    const bioEl       = document.getElementById('instBio');
+    const eduEl       = document.getElementById('instEducation');
+    const expBadgeEl  = document.getElementById('instExpBadge');
+    const coursesCnt  = document.getElementById('instCoursesCount');
+    const lessonsCnt  = document.getElementById('instLessonsCount');
+    const expPillsEl  = document.getElementById('instExpertisePills');
+    const linksEl     = document.getElementById('instSocialLinks');
+    const coursesList = document.getElementById('instCoursesList');
 
-    const name = profile.fullName || course.instructorName || 'TalentFlow Instructor';
-    const avatar = profile.avatar || course.instructorAvatar || fallbackAvatar(name);
-    const title = profile.title || course.instructorTitle || 'Senior instructor';
-    const bio = profile.bio || course.instructorBio || 'Committed educator sharing industry knowledge and helping students achieve their career goals.';
-    const education = profile.education || profile.experience
-        ? `${profile.experience ? profile.experience + ' years experience · ' : ''}${profile.education || 'Expert educator'}`
-        : 'Qualified educator and industry expert';
-
-    document.getElementById('instName').textContent = name;
-    document.getElementById('instTitle').textContent = title;
-    document.getElementById('instBio').textContent = bio;
-    document.getElementById('instEducation').textContent = education;
-
-    const instAvatarEl = document.getElementById('instAvatar');
-    instAvatarEl.src = avatar;
-    instAvatarEl.onerror = function () { this.onerror = null; this.src = fallbackAvatar(name); };
-
-    const expertiseContainer = document.getElementById('instExpertisePills');
-    const tags = profile.expertise ? profile.expertise.split(',').map(t => t.trim()) : ['Instruction', 'Mentorship', 'Curriculum design'];
-    expertiseContainer.innerHTML = tags.map(t => `<span class="inst-tag">${escapeHtml(t)}</span>`).join('');
-
-    const socialContainer = document.getElementById('instSocialLinks');
-    let linksHtml = '';
-    if (profile.website) {
-        linksHtml += `<a href="${escapeHtml(profile.website)}" target="_blank" rel="noopener noreferrer" class="inst-social-btn">
-            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            Website
-        </a>`;
-    }
-    if (profile.linkedin) {
-        linksHtml += `<a href="${escapeHtml(profile.linkedin)}" target="_blank" rel="noopener noreferrer" class="inst-social-btn">
-            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-            LinkedIn
-        </a>`;
-    }
-    if (!linksHtml) linksHtml = `<span style="font-size:12px;color:var(--text-tertiary);">Instructor verified on Talent Flow.</span>`;
-    socialContainer.innerHTML = linksHtml;
-
-    const instCoursesList = document.getElementById('instCoursesList');
+    // Compute real stats across this instructor's published courses
     const instructorCourses = allCourses.filter(c =>
-        (c.instructorId && c.instructorId === course.instructorId) ||
-        (c.instructorName && c.instructorName === course.instructorName)
+        (course.instructorId && c.instructorId === course.instructorId) ||
+        (!course.instructorId && c.instructorName && c.instructorName === course.instructorName)
     );
+    const totalLessons = instructorCourses.reduce((sum, ic) => sum + (Number(ic.lessons) || 0), 0);
 
-    instCoursesList.innerHTML = instructorCourses.map(ic => `
+    // Seed immediate known values and show modal right away with loading state
+    const initialName = course.instructorName || 'Talent Flow Instructor';
+    nameEl.textContent     = initialName;
+    titleEl.textContent    = 'Loading profile...';
+    if (locEl) locEl.hidden = true;
+    avatarEl.src           = course.instructorAvatar || fallbackAvatar(initialName);
+    avatarEl.onerror       = function () { this.onerror = null; this.src = fallbackAvatar(initialName); };
+    bioEl.textContent      = 'Loading instructor bio...';
+    bioEl.classList.add('is-empty');
+    eduEl.textContent      = 'Loading...';
+    eduEl.classList.add('is-empty');
+    expPillsEl.innerHTML   = '<span class="inst-tag">Loading...</span>';
+    linksEl.innerHTML      = '';
+    coursesCnt.textContent = String(instructorCourses.length);
+    lessonsCnt.textContent = String(totalLessons);
+    expBadgeEl.textContent = '—';
+
+    coursesList.innerHTML = instructorCourses.map(ic => {
+        const enrolled = myEnrollments.has(ic.id);
+        return `
         <div class="inst-course-item" data-course-id="${escapeHtml(ic.id)}" role="button" tabindex="0" aria-label="Open ${escapeHtml(ic.title)}">
             <img src="${escapeHtml(ic.thumb || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=100&q=80')}" alt="${escapeHtml(ic.title)}" class="inst-course-thumb" onerror="this.src='https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=100&q=80'">
-            <span class="inst-course-title">${escapeHtml(ic.title)}</span>
-            <span class="inst-course-lessons">${ic.lessons || 0} lessons</span>
+            <div class="inst-course-info">
+                <span class="inst-course-title">${escapeHtml(ic.title)}</span>
+                <span class="inst-course-lessons">${ic.lessons || 0} lesson${ic.lessons !== 1 ? 's' : ''}</span>
+            </div>
+            <span class="inst-course-badge ${enrolled ? 'enrolled' : ''}">${enrolled ? 'Enrolled' : 'View'}</span>
             <svg class="inst-course-chevron" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 
-    instCoursesList.querySelectorAll('.inst-course-item').forEach(item => {
+    coursesList.querySelectorAll('.inst-course-item').forEach(item => {
         const goToCourse = () => {
             const targetId = item.dataset.courseId;
             closeInstructorProfileModal();
@@ -663,25 +670,104 @@ async function openInstructorProfileModal(courseId) {
         });
     });
 
-    document.getElementById('instructorProfileModal').classList.add('open');
+    modal.classList.add('open');
     document.body.style.overflow = 'hidden';
-}
 
-function closeInstructorProfileModal() {
-    document.getElementById('instructorProfileModal').classList.remove('open');
-    document.body.style.overflow = '';
-}
-
-function highlightCourseCard(courseId) {
-    const btn = document.querySelector(`.course-btn[data-id="${courseId}"]`);
-    const card = btn ? btn.closest('.course-card') : null;
-    if (!card) {
-        showToast('That course is hidden by your current filter or search. Try All courses.', 'info');
-        return;
+    // Fetch live instructor details from the database
+    let profile = null;
+    if (course.instructorId && window.TalentFlowData?.getPublicProfile) {
+        try {
+            profile = await window.TalentFlowData.getPublicProfile(course.instructorId);
+        } catch (err) {
+            console.error('Could not fetch instructor public profile:', err);
+        }
     }
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.classList.add('course-card-highlight');
-    setTimeout(() => card.classList.remove('course-card-highlight'), 1600);
+
+    // Stop if the user closed the modal before fetch resolved
+    if (!modal.classList.contains('open')) return;
+
+    const p = profile || {};
+    const name   = p.fullName || course.instructorName || 'Talent Flow Instructor';
+    const avatar = p.avatar || course.instructorAvatar || fallbackAvatar(name);
+    const title  = p.title || 'Course Instructor';
+    const expStr = formatExperienceText(p.experience);
+
+    nameEl.textContent  = name;
+    titleEl.textContent = title;
+    avatarEl.src        = avatar;
+    avatarEl.onerror    = function () { this.onerror = null; this.src = fallbackAvatar(name); };
+
+    if (locEl) {
+        if (p.location) {
+            locEl.textContent = p.location;
+            locEl.hidden = false;
+        } else {
+            locEl.hidden = true;
+        }
+    }
+
+    expBadgeEl.textContent = expStr || 'Verified';
+
+    if (p.bio) {
+        bioEl.textContent = p.bio;
+        bioEl.classList.remove('is-empty');
+    } else {
+        bioEl.textContent = 'This instructor has not added a bio yet.';
+        bioEl.classList.add('is-empty');
+    }
+
+    // Education & background (only what instructor filled in DB)
+    const eduParts = [p.education, expStr ? `${expStr} teaching experience` : ''].filter(Boolean);
+    if (eduParts.length) {
+        eduEl.textContent = eduParts.join(' · ');
+        eduEl.classList.remove('is-empty');
+    } else {
+        eduEl.textContent = 'Not specified';
+        eduEl.classList.add('is-empty');
+    }
+
+    // Expertise tags (supports array or comma-separated string from DB)
+    const tags = Array.isArray(p.expertise)
+        ? p.expertise.map(t => String(t).trim()).filter(Boolean)
+        : String(p.expertise || '').split(',').map(t => t.trim()).filter(Boolean);
+
+    if (tags.length) {
+        expPillsEl.innerHTML = tags.map(t => `<span class="inst-tag">${escapeHtml(t)}</span>`).join('');
+    } else {
+        expPillsEl.innerHTML = '<span class="inst-detail-val is-empty">Not specified</span>';
+    }
+
+    // Links from DB (Website, LinkedIn, GitHub, Email)
+    const websiteUrl  = normalizeExternalUrl(p.website);
+    const linkedinUrl = normalizeExternalUrl(p.linkedin);
+    const githubUrl   = normalizeExternalUrl(p.github);
+    let linksHtml = '';
+
+    if (websiteUrl) {
+        linksHtml += `<a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="inst-social-btn">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            Website
+        </a>`;
+    }
+    if (linkedinUrl) {
+        linksHtml += `<a href="${escapeHtml(linkedinUrl)}" target="_blank" rel="noopener noreferrer" class="inst-social-btn">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            LinkedIn
+        </a>`;
+    }
+    if (githubUrl) {
+        linksHtml += `<a href="${escapeHtml(githubUrl)}" target="_blank" rel="noopener noreferrer" class="inst-social-btn">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            GitHub
+        </a>`;
+    }
+    if (p.email) {
+        linksHtml += `<a href="mailto:${escapeHtml(p.email)}" class="inst-social-btn">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+            Email
+        </a>`;
+    }
+    linksEl.innerHTML = linksHtml;
 }
 
 /* ── MODAL EVENT LISTENERS ── */
