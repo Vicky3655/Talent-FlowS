@@ -55,6 +55,8 @@
             courseTitle: r.course_title || '',
             meetingId: r.meeting_id,
             meetLink: r.meet_link || '',
+            meetingTitle: r.meeting_title || '',
+            meetingAgenda: r.meeting_agenda || '',
             scheduledAt: r.scheduled_at,
             durationMinutes: r.duration_minutes,
             assignmentId: r.assignment_id || null,
@@ -124,22 +126,26 @@
         if (error) console.error('Marking notification read failed:', error);
     }
 
-    function subscribe(studentId, onInsert, onStatus) {
+    function subscribe(studentId, onChange, onStatus) {
         const supabase = getSupabase();
-        if (!supabase || !studentId || typeof onInsert !== 'function') return () => {};
+        if (!supabase || !studentId || typeof onChange !== 'function') return () => {};
 
         const channel = supabase
             .channel(`student-notifications-${studentId}`)
             .on('postgres_changes', {
-                event: 'INSERT',
+                event: '*',
                 schema: 'public',
                 table: 'student_notifications',
                 filter: `student_id=eq.${studentId}`,
             }, (payload) => {
+                if (payload.eventType === 'DELETE') {
+                    onChange(null, payload.eventType);
+                    return;
+                }
                 const mapped = mapRow(payload.new);
                 const enabledTypes = getEnabledTypes();
                 if (enabledTypes.includes(mapped.type)) {
-                    onInsert(mapped);
+                    onChange(mapped, payload.eventType);
                 }
             })
             .subscribe((status) => {
