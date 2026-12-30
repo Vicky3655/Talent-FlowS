@@ -2099,3 +2099,176 @@ nav::after {
     }
     .th:nth-child(4), .sr-status, .skel-status { display: none; }
 }
+
+/* ══ SCHEDULED MEETS STRIP & MODAL HELPERS ══ */
+.scheduled-meets-section {
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-16);
+    padding: var(--spacing-200);
+}
+.scheduled-meets-section[hidden] { display: none; }
+
+.sm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-100);
+    margin-bottom: var(--spacing-100);
+    flex-wrap: wrap;
+}
+
+.sm-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-75);
+}
+
+.sm-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--google-blue);
+}
+
+.sm-header h2 {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.sm-sub {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+}
+
+.sm-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: var(--spacing-100);
+}
+
+.sm-card {
+    background: var(--surface-primary-subtle);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-12);
+    padding: var(--spacing-100);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-75);
+}
+
+.sm-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--spacing-75);
+}
+
+.sm-card-title {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.sm-card-meta {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+}
+
+.sm-status-pill {
+    flex-shrink: 0;
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+}
+.sm-status-pill.pending {
+    background: var(--surface-warning-subtle);
+    color: var(--text-warning);
+    border: 1px solid var(--core-yellow-100);
+}
+.sm-status-pill.ready {
+    background: var(--surface-success-subtle);
+    color: var(--text-success);
+    border: 1px solid var(--core-green-100);
+}
+
+.sm-card-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-75);
+    margin-top: auto;
+    flex-wrap: wrap;
+}
+
+.sm-btn {
+    padding: 6px 10px;
+    border-radius: var(--radius-6);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    border: 1px solid var(--border-secondary);
+    background: var(--surface-primary);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 200ms var(--ease-smooth);
+}
+.sm-btn:hover { background: var(--surface-secondary); }
+.sm-btn.primary {
+    background: var(--google-blue);
+    border-color: var(--google-blue);
+    color: var(--text-inverted);
+}
+.sm-btn.primary:hover { background: var(--google-blue-d); }
+.sm-btn.danger {
+    color: var(--text-error);
+    border-color: var(--core-red-100);
+    background: var(--surface-error-subtle);
+}
+
+.meet-link-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-75);
+    margin-bottom: var(--spacing-75);
+}
+.meet-link-label-row .field-label { margin-bottom: 0; }
+
+.meet-get-link {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--google-blue-d);
+    text-decoration: none;
+}
+.meet-get-link:hover { text-decoration: underline; }
+
+.meet-cal-check {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-75);
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+    margin-bottom: var(--spacing-200);
+    cursor: pointer;
+}
+.meet-cal-check input { accent-color: var(--google-blue); width: 15px; height: 15px; }
+
+.meet-foot-hint {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+}
