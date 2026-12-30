@@ -488,6 +488,7 @@ window.TalentFlowData = {
   uploadCourseThumbnail,
   uploadAssignmentFile,
   getPublishedCourses,
+  getPublicProfile,
   scheduleMeeting,
   getScheduledMeetingsForInstructor,
   attachMeetingLink,
