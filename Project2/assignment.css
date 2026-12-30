@@ -1641,3 +1641,152 @@ nav::after {
 @media (prefers-reduced-motion: reduce) {
     .card-ring-fill, .grade-ring-fill, .grade-bar-fill, .spectrum-marker { transition: none; }
 }
+
+/* ══ LOCAL FILE UPLOAD DROPZONE & CHIP ══ */
+.file-dropzone {
+    border: 1.5px dashed var(--border-secondary);
+    border-radius: var(--radius-12);
+    background: var(--surface-primary-subtle);
+    padding: var(--spacing-200);
+    text-align: center;
+    cursor: pointer;
+    margin-bottom: var(--spacing-200);
+    transition: border-color 250ms var(--ease-smooth), background 250ms var(--ease-smooth);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-50);
+}
+
+.file-dropzone:hover,
+.file-dropzone.drag-over {
+    border-color: var(--border-action-primary);
+    background: var(--surface-info-subtle);
+}
+
+.fd-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-8);
+    background: var(--surface-info-subtle);
+    color: var(--icon-info);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--spacing-25);
+}
+
+.fd-title {
+    font-size: 13.5px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.fd-title span {
+    color: var(--text-info);
+    font-weight: 600;
+}
+
+.fd-sub {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+}
+
+.file-chip {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-100);
+    padding: var(--spacing-100);
+    background: var(--surface-info-subtle);
+    border: 1px solid var(--core-primary-200);
+    border-radius: var(--radius-8);
+    margin-bottom: var(--spacing-200);
+}
+
+.file-chip[hidden] {
+    display: none;
+}
+
+.file-chip-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-8);
+    background: var(--surface-primary);
+    color: var(--icon-info);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.file-chip-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.file-chip-name {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.file-chip-size {
+    font-family: 'DM Mono', monospace;
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+}
+
+.file-chip-remove {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-6);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 200ms var(--ease-smooth), color 200ms var(--ease-smooth);
+}
+
+.file-chip-remove:hover {
+    background: var(--surface-error-subtle);
+    color: var(--text-error);
+}
+
+/* Submitted file badge on card */
+.card-submitted-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: -8px;
+    padding: 6px 10px;
+    background: var(--surface-primary-subtle);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-8);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text-info);
+    text-decoration: none;
+    max-width: 100%;
+    transition: background 200ms var(--ease-smooth), border-color 200ms var(--ease-smooth);
+}
+.card-submitted-file:hover {
+    background: var(--surface-info-subtle);
+    border-color: var(--core-primary-200);
+}
+.card-submitted-file span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
