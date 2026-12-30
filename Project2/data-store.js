@@ -156,6 +156,21 @@ async function getMeetingsForCourse(courseId) {
 
 /* ── INSTRUCTOR ASSIGNMENTS ──────────────────────────────────── */
 
+function normalizeSubmission(s) {
+  if (!s || typeof s !== 'object') return s;
+  const hasScore =
+    s.score !== null &&
+    s.score !== undefined &&
+    s.score !== '' &&
+    !Number.isNaN(Number(s.score));
+  return {
+    ...s,
+    score: hasScore ? Number(s.score) : null,
+    submissionText: s.submissionText ?? s.text ?? '',
+    submissionLink: s.submissionLink ?? s.link ?? '',
+  };
+}
+
 function mapAssignmentRow(a) {
   return {
     id: a.id,
@@ -167,7 +182,7 @@ function mapAssignmentRow(a) {
     maxScore: a.max_score,
     assignTo: a.assign_to,
     status: a.status,
-    submissions: a.submissions || [],
+    submissions: (a.submissions || []).map(normalizeSubmission),
   };
 }
 
