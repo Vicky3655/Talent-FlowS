@@ -163,7 +163,9 @@ function offsetDate(days) {
 
 function formatDate(str) {
     if (!str) return '—';
-    const d = new Date(str + 'T12:00:00');
+    const raw = String(str);
+    const d = raw.includes('T') ? new Date(raw) : new Date(raw + 'T12:00:00');
+    if (isNaN(d)) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -207,12 +209,30 @@ function studentAvatarSrc(student) {
     return window.TalentFlowAuth?.initialsAvatar ? window.TalentFlowAuth.initialsAvatar(student.name || '?') : '';
 }
 
+function isScoreGraded(sub) {
+    return Boolean(
+        sub &&
+        sub.score !== null &&
+        sub.score !== undefined &&
+        sub.score !== '' &&
+        !Number.isNaN(Number(sub.score))
+    );
+}
+
+function getSubText(sub) {
+    return sub?.submissionText || sub?.text || '';
+}
+
+function getSubLink(sub) {
+    return sub?.submissionLink || sub?.link || '';
+}
+
 function pendingCount(a) {
-    return a.submissions.filter(s => s.submittedAt && s.score === null).length;
+    return (a.submissions || []).filter(s => s.submittedAt && !isScoreGraded(s)).length;
 }
 
 function gradedCount(a) {
-    return a.submissions.filter(s => s.score !== null).length;
+    return (a.submissions || []).filter(s => isScoreGraded(s)).length;
 }
 
 /* ── RENDER: SUMMARY CARDS ───────────────────────────────── */
@@ -222,9 +242,9 @@ function renderSummaryCards() {
     const pending = assignments.reduce((n, a) => n + pendingCount(a), 0);
     const graded  = assignments.reduce((n, a) => n + gradedCount(a), 0);
 
-    const allGraded = assignments.flatMap(a => a.submissions.filter(s => s.score !== null));
+    const allGraded = assignments.flatMap(a => (a.submissions || []).filter(s => isScoreGraded(s)));
     const avg = allGraded.length
-        ? Math.round(allGraded.reduce((sum, s) => sum + s.score, 0) / allGraded.length)
+        ? Math.round(allGraded.reduce((sum, s) => sum + Number(s.score), 0) / allGraded.length)
         : null;
 
     animateNumber('statTotal',   total);
@@ -320,13 +340,20 @@ function renderTable() {
 
     body.innerHTML = list.map((a, i) => {
         const pending = pendingCount(a);
-        const total   = a.submissions.filter(s => s.submittedAt).length;
-        const allDone = pending === 0 && total > 0;
+        const graded  = gradedCount(a);
+        const total   = (a.submissions || []).filter(s => s.submittedAt).length;
 
         let subClass = 'no-subs', subText = 'No submissions';
-        if (total > 0 && pending > 0) { subClass = 'has-pending'; subText = `${pending} pending`; }
-        else if (allDone)             { subClass = 'all-graded';  subText = `${total} graded`; }
-        else if (total > 0)           { subClass = 'all-graded';  subText = `${total} submitted`; }
+        if (total > 0 && pending > 0) {
+            subClass = 'has-pending';
+            subText = `${pending} pending`;
+        } else if (graded > 0 && pending === 0) {
+            subClass = 'all-graded';
+            subText = `${graded} graded`;
+        } else if (total > 0) {
+            subClass = 'has-pending';
+            subText = `${total} submitted`;
+        }
 
         return `
         <div class="assignment-row" style="animation-delay:${i * 35}ms" data-id="${a.id}">
@@ -521,16 +548,16 @@ function openGradeModal(id) {
     document.getElementById('gradeModalTitle').textContent = a.title;
     document.getElementById('gradeModalSub').textContent   = a.course + ' · Max score: ' + (a.maxScore || 100);
 
-    const submitted = a.submissions.filter(s => s.submittedAt).length;
+    const submitted = (a.submissions || []).filter(s => s.submittedAt).length;
     const pending   = pendingCount(a);
     document.getElementById('gmSubmitted').textContent = submitted + ' submitted';
     document.getElementById('gmPending').textContent   = pending + ' pending';
 
     const list = document.getElementById('submissionsList');
 
-    const submittedStudents = a.submissions.filter(s => s.submittedAt);
+    const submittedStudents = (a.submissions || []).filter(s => s.submittedAt);
     const notSubmitted = enrolledStudents.filter(
-        st => !a.submissions.some(s => s.studentId === st.id && s.submittedAt)
+        st => !(a.submissions || []).some(s => s.studentId === st.id && s.submittedAt)
     );
 
     let html = '';
@@ -539,13 +566,13 @@ function openGradeModal(id) {
         html += `<p class="sub-group-label">Submitted</p>`;
         html += submittedStudents.map(sub => {
             const student = getStudent(sub.studentId);
-            const isGraded = sub.score !== null;
-            const safeUrl = safeExternalUrl(sub.submissionLink);
+            const isGraded = isScoreGraded(sub);
+            const safeUrl = safeExternalUrl(getSubLink(sub));
             const fileBtn = safeUrl
                 ? `<a class="sub-file-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">View file</a>`
                 : '';
             const scoreLabel = isGraded
-                ? `<span class="sub-grade-display graded">${sub.score}/${a.maxScore || 100}</span>`
+                ? `<span class="sub-grade-display graded">${Number(sub.score)}/${a.maxScore || 100}</span>`
                 : `<span class="sub-grade-display pending">Pending</span>`;
             const btn = isGraded
                 ? `<button class="grade-action-btn re-grade" onclick="openSingleGrade('${a.id}','${sub.studentId}')">Update</button>`
@@ -631,7 +658,7 @@ function openSingleGrade(aId, sId) {
     const scoreInput = document.getElementById('sg-score');
     scoreInput.classList.remove('input-error');
     scoreInput.max   = a.maxScore || 100;
-    scoreInput.value = sub?.score !== null && sub?.score !== undefined ? sub.score : '';
+    scoreInput.value = isScoreGraded(sub) ? Number(sub.score) : '';
 
     document.getElementById('sg-feedback').value = sub?.feedback || '';
 
@@ -646,10 +673,11 @@ function openSingleGrade(aId, sId) {
     const linkEl    = document.getElementById('sgSubmissionLink');
     const linkLabel = document.getElementById('sgSubmissionLinkLabel');
     const mediaBox  = document.getElementById('sgMediaPreview');
-    const safeUrl   = safeExternalUrl(sub?.submissionLink);
+    const subText   = getSubText(sub);
+    const safeUrl   = safeExternalUrl(getSubLink(sub));
 
-    if (sub?.submissionText) {
-        contentEl.textContent = sub.submissionText;
+    if (subText) {
+        contentEl.textContent = subText;
         contentEl.classList.remove('sp-empty');
     } else if (safeUrl) {
         contentEl.textContent = 'File / link submitted below (no additional note).';
