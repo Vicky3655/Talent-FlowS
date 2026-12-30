@@ -162,6 +162,50 @@ async function getPublishedCourses() {
   });
 }
 
+function mapPublicProfile(p) {
+  if (!p) return null;
+  return {
+    id: p.id || null,
+    fullName: p.full_name || p.fullName || p.name || '',
+    avatar: p.avatar || p.avatar_url || p.photo_url || '',
+    title: p.title || p.headline || p.job_title || p.role_title || '',
+    bio: p.bio || p.about || p.description || '',
+    expertise: p.expertise || p.skills || p.subjects || p.specialty || p.specialties || '',
+    education: p.education || p.qualifications || p.degree || p.background || '',
+    experience: p.experience ?? p.years_experience ?? p.years_of_experience ?? '',
+    website: p.website || p.portfolio || p.url || '',
+    linkedin: p.linkedin || p.linkedin_url || '',
+    github: p.github || p.github_url || '',
+    location: p.location || p.city || p.country || '',
+    email: p.public_email || p.email || '',
+  };
+}
+
+async function getPublicProfile(instructorId) {
+  if (!instructorId) return null;
+
+  // 1. Prefer the SECURITY DEFINER RPC (reads full public fields from profiles)
+  try {
+    const { data, error } = await supabase.rpc('get_public_instructor_profile', {
+      p_instructor_id: instructorId,
+    });
+    if (!error && data) {
+      return mapPublicProfile(data);
+    }
+  } catch (err) {
+    console.warn('get_public_instructor_profile RPC fallback:', err);
+  }
+
+  // 2. Fallback to public_profiles view/table
+  const { data, error } = await supabase
+    .from('public_profiles')
+    .select('*')
+    .eq('id', instructorId)
+    .maybeSingle();
+  if (error) throw error;
+  return mapPublicProfile(data);
+}
+
 /* ── MEETINGS (GOOGLE MEET / ZOOM) ───────────────────────── */
 
 async function scheduleMeeting({
