@@ -58,9 +58,50 @@ async function saveCourse(instructorId, courseData, courseId = null) {
   return data.id;
 }
 
+async function deleteCourse(courseId, materials = []) {
+  const paths = (materials || []).map((m) => m?.path).filter(Boolean);
+  if (paths.length) {
+    const { error: storageErr } = await supabase.storage
+      .from('course-materials')
+      .remove(paths);
+    if (storageErr) console.error('Could not clean up material files:', storageErr);
+  }
+
+  const { error } = await supabase.from('courses').delete().eq('id', courseId);
+  if (error) throw error;
+}
+
 async function updateCourseMaterials(courseId, materials) {
   const { error } = await supabase.from('courses').update({ materials }).eq('id', courseId);
   if (error) throw error;
+}
+
+async function uploadCourseMaterial(instructorId, courseKey, file) {
+  if (!file) throw new Error('No file selected.');
+  const safeName = (file.name || 'material')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_');
+  const folder = courseKey || 'general';
+  const path = `${instructorId}/${folder}/${Date.now()}_${safeName}`;
+  const contentType = file.type || 'application/octet-stream';
+
+  const { error: uploadError } = await supabase.storage
+    .from('course-materials')
+    .upload(path, file, { contentType, upsert: true });
+  if (uploadError) throw uploadError;
+
+  const { data } = supabase.storage.from('course-materials').getPublicUrl(path);
+  return {
+    url: data.publicUrl,
+    path,
+    mimeType: contentType,
+  };
+}
+
+async function removeCourseMaterialFile(path) {
+  if (!path) return;
+  const { error } = await supabase.storage.from('course-materials').remove([path]);
+  if (error) console.error('Could not remove material file from storage:', error);
 }
 
 async function uploadCourseThumbnail(instructorId, fileOrDataUrl) {
@@ -120,6 +161,7 @@ async function getPublishedCourses() {
     };
   });
 }
+
 /* ── MEETINGS (GOOGLE MEET / ZOOM) ───────────────────────── */
 
 async function scheduleMeeting({
@@ -391,10 +433,14 @@ async function submitStudentAssignment(assignmentId, studentId, submission) {
   return data;
 }
 
+/* ── PUBLIC INTERFACE ─────────────────────────────────────── */
 window.TalentFlowData = {
   getCourses,
   saveCourse,
+  deleteCourse,
   updateCourseMaterials,
+  uploadCourseMaterial,
+  removeCourseMaterialFile,
   uploadCourseThumbnail,
   uploadAssignmentFile,
   getPublishedCourses,
