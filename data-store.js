@@ -391,7 +391,6 @@ async function submitStudentAssignment(assignmentId, studentId, submission) {
   return data;
 }
 
-/* ── PUBLIC INTERFACE ─────────────────────────────────────── */
 window.TalentFlowData = {
   getCourses,
   saveCourse,
@@ -400,7 +399,9 @@ window.TalentFlowData = {
   uploadAssignmentFile,
   getPublishedCourses,
   scheduleMeeting,
-  getMeetingsForCourse,
+  getScheduledMeetingsForInstructor,
+  attachMeetingLink,
+  deleteMeeting,
   getAssignments,
   saveAssignment,
   deleteAssignmentDoc,
