@@ -65,11 +65,38 @@ async function fetchCoursesAndRender() {
 // ═══════════════════════════════════════════
 //  INIT
 // ═══════════════════════════════════════════
+function waitForInstructorBackend(timeoutMs = 10000) {
+    if (window.TalentFlowAuth && window.TalentFlowData) {
+        return Promise.resolve({ auth: window.TalentFlowAuth, data: window.TalentFlowData });
+    }
+    return new Promise((resolve) => {
+        const start = Date.now();
+        const timer = setInterval(() => {
+            if (window.TalentFlowAuth && window.TalentFlowData) {
+                clearInterval(timer);
+                resolve({ auth: window.TalentFlowAuth, data: window.TalentFlowData });
+            } else if (Date.now() - start > timeoutMs) {
+                clearInterval(timer);
+                resolve(null);
+            }
+        }, 50);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     renderSkeletonGrid();
     initMobileMenu();
 
-    const user = await TalentFlowAuth.requireAuth();
+    const backend = await waitForInstructorBackend();
+    if (!backend) {
+        hasLoadError = true;
+        renderCourses();
+        showToast('Connection failed', 'Could not connect to backend services. Please refresh.', 'error');
+        return;
+    }
+
+    const user = await backend.auth.requireAuth();
+    if (!user) return;
     currentInstructorId = user.uid;
 
     initFilters();
