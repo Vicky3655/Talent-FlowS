@@ -184,13 +184,11 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Global accessible focus ring (>= 3:1 contrast) */
 :focus-visible {
     outline: 2px solid var(--border-action-primary);
     outline-offset: 2px;
 }
 
-/* 1px horizontal divider element (never single-side border) */
 .divider-h {
     width: 100%;
     height: 1px;
@@ -198,7 +196,6 @@ body {
     flex-shrink: 0;
 }
 
-/* ─── HIDDEN BY DEFAULT ON DESKTOP ─── */
 .sb-label,
 .sidebar-header,
 .sb-section,
@@ -240,7 +237,6 @@ nav {
     z-index: 200;
 }
 
-/* 1px divider rectangle along bottom of nav */
 nav::after {
     content: "";
     position: absolute;
@@ -360,7 +356,6 @@ nav::after {
     display: none;
 }
 
-/* Notification Panel (outer radius 16, inner padding 8 -> items radius 8) */
 .notif-panel {
     position: fixed;
     top: 72px;
@@ -461,7 +456,6 @@ nav::after {
 }
 .notif-backdrop.open { display: block; }
 
-/* Avatar & Profile Popup (outer radius 16, padding 8 -> item radius 8) */
 .avatar-wrap {
     position: relative;
     cursor: pointer;
@@ -579,7 +573,6 @@ nav::after {
     color: var(--text-primary);
 }
 
-/* ─── HAMBURGER MENU BUTTON ─── */
 .hamburger-btn {
     display: none !important;
     width: 44px;
@@ -663,7 +656,6 @@ nav::after {
     z-index: 199;
 }
 
-/* Desktop Tooltips */
 @media (min-width: 769px) {
     .sidebar-link::after {
         content: attr(data-tip);
@@ -702,7 +694,6 @@ nav::after {
     gap: var(--spacing-300);
 }
 
-/* ── WELCOME BANNER (Flat surface, radius 24, padding 24/16, nested radius 8) ── */
 .welcome-banner {
     background: var(--surface-info);
     border: 1px solid var(--surface-info-strong);
@@ -817,7 +808,6 @@ nav::after {
     background: var(--action-primary-click);
 }
 
-/* ── QUICK STATS (Bento Grid, radius 16, padding 16, icon radius 8) ── */
 .quick-stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -888,7 +878,6 @@ nav::after {
     pointer-events: none;
 }
 
-/* ── ASYMMETRIC TWO-COLUMN LAYOUT ── */
 .two-col {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
@@ -904,7 +893,6 @@ nav::after {
     min-width: 0;
 }
 
-/* ── SECTION CARDS (outer radius 24, padding 16 -> nested radius 8) ── */
 .section-card {
     background: var(--surface-primary);
     border: 1px solid var(--border-primary);
@@ -929,7 +917,6 @@ nav::after {
     color: var(--text-primary);
 }
 
-/* ══ BUTTON SYSTEM (Primary / Secondary / Tertiary + States) ══ */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -1014,7 +1001,6 @@ nav::after {
     background: var(--core-primary-200);
 }
 
-/* ── BADGES & TAB PILLS ── */
 .badge-pill {
     display: inline-flex;
     align-items: center;
@@ -1064,7 +1050,6 @@ nav::after {
     color: var(--text-primary);
 }
 
-/* ── ASSIGNMENT & SUBMISSION LISTS (Nested inside radius-24 card -> radius-8) ── */
 .assign-list {
     display: flex;
     flex-direction: column;
@@ -1157,7 +1142,6 @@ nav::after {
     background: var(--action-primary-click);
 }
 
-/* ── LOADING, EMPTY & ERROR DATA STATES ── */
 .state-box {
     display: flex;
     flex-direction: column;
@@ -1220,7 +1204,6 @@ nav::after {
     50%      { opacity: 0.45; }
 }
 
-/* ── WEEKLY CHART ── */
 .weekly-chart {
     margin-bottom: var(--spacing-200);
 }
@@ -1315,7 +1298,6 @@ nav::after {
     background: var(--border-primary);
 }
 
-/* ── RADAR & SCHEDULE ── */
 .participation-wrap {
     display: flex;
     flex-direction: column;
@@ -1425,7 +1407,7 @@ nav::after {
 .dl-days-left.urgent { color: var(--text-error); }
 .dl-days-left.normal { color: var(--text-info); }
 
-/* ══ MODALS (outer radius 24, padding 24 -> inputs radius 8) ══ */
+/* ══ MODALS ══ */
 .modal {
     position: fixed;
     inset: 0;
@@ -1446,12 +1428,13 @@ nav::after {
     border: 1px solid var(--border-primary);
     border-radius: var(--radius-24);
     width: 100%;
-    max-width: 480px;
+    max-width: 520px;
     padding: var(--spacing-300);
     box-shadow: var(--shadow-elev);
     position: relative;
     max-height: 90vh;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .modal-wide {
@@ -1527,7 +1510,6 @@ nav::after {
     margin-top: var(--spacing-100);
 }
 
-/* Input States: Default, Hover, Focus, Disabled, Error */
 .modal-content input[type="text"],
 .modal-content input[type="date"],
 .modal-content input[type="number"],
@@ -1565,23 +1547,102 @@ nav::after {
     background: var(--surface-error-subtle);
 }
 
+/* ── GRADE SUBMISSION PREVIEW (Clean Note + Clickable File Pill + Inline Reader) ── */
 .file-preview {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: var(--spacing-100);
-    padding: var(--spacing-100);
-    background: var(--surface-info-subtle);
+    padding: var(--spacing-200);
+    background: var(--surface-primary-subtle);
     border: 1px solid var(--border-primary);
-    border-radius: var(--radius-8);
+    border-radius: var(--radius-12);
     font-size: 14px;
     line-height: 20px;
     color: var(--text-secondary);
-    font-weight: 500;
     margin-bottom: var(--spacing-200);
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.fp-label {
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+}
+
+.fp-note {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 .file-preview-empty {
+    font-size: 13px;
     color: var(--text-tertiary);
+    font-style: italic;
+}
+
+.fp-file-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-75);
+    padding: var(--spacing-75) var(--spacing-100);
+    background: var(--surface-info-subtle);
+    border: 1px solid var(--core-primary-200);
+    border-radius: var(--radius-8);
+    color: var(--text-info);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    text-decoration: none;
+    max-width: 100%;
+    transition: background 200ms var(--ease-smooth), border-color 200ms var(--ease-smooth);
+}
+
+.fp-file-link:hover {
+    background: var(--core-primary-100);
+    border-color: var(--border-action-primary);
+}
+
+.fp-file-link svg {
+    flex-shrink: 0;
+}
+
+.fp-file-link span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fp-media-box {
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-8);
+    overflow: hidden;
+    background: var(--surface-primary);
+}
+
+.fp-media-img {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    background: var(--surface-canvas);
+}
+
+.fp-media-pdf {
+    display: block;
+    width: 100%;
+    height: 240px;
+    border: none;
 }
 
 .submit-btn {
@@ -1659,7 +1720,7 @@ nav::after {
 .toast.warning .toast-dot { background: var(--core-yellow-400); }
 .toast.error   .toast-dot { background: var(--core-red-400); }
 
-/* ─── TABLET VIEWPORT (768px) ─── */
+/* ─── TABLET VIEWPORT ─── */
 @media (max-width: 1080px) {
     .quick-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1669,7 +1730,7 @@ nav::after {
     }
 }
 
-/* ─── MOBILE VIEWPORT (<= 768px / Galaxy A55 360px-412px) ─── */
+/* ─── MOBILE VIEWPORT ─── */
 @media (max-width: 768px) {
     html, body {
         max-width: 100%;
@@ -1845,7 +1906,6 @@ nav::after {
         gap: var(--spacing-200);
     }
 
-    /* Welcome banner — grid alignment on mobile */
     .welcome-banner {
         display: grid;
         grid-template-columns: 1fr;
@@ -1877,7 +1937,6 @@ nav::after {
         padding: var(--spacing-75) var(--spacing-100);
     }
 
-    /* Stat cards — clean 2-col grid, stacked card internals so words never wrap awkwardly */
     .quick-stats {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1921,7 +1980,6 @@ nav::after {
         gap: var(--spacing-200);
     }
 
-    /* Section cards & headers — CSS Grid instead of crowded flex */
     .section-card {
         padding: var(--spacing-200);
         border-radius: var(--radius-16);
@@ -1955,7 +2013,6 @@ nav::after {
         padding: var(--spacing-75) var(--spacing-50);
     }
 
-    /* Assignment & submission rows — strict grid tracks so words get full width */
     .assign-item {
         display: grid;
         grid-template-columns: 8px minmax(0, 1fr);
@@ -1980,7 +2037,6 @@ nav::after {
         gap: var(--spacing-75);
     }
 
-    /* Weekly chart summary — equal 3-column grid */
     .wc-summary {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 1px minmax(0, 1fr);
@@ -2002,7 +2058,6 @@ nav::after {
         overflow-wrap: break-word;
     }
 
-    /* Radar legend — clean 2-column grid */
     .radar-legend {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2019,7 +2074,6 @@ nav::after {
         margin-top: 4px;
     }
 
-    /* Deadlines — strict 3-track grid */
     .dl-item {
         display: grid;
         grid-template-columns: 44px minmax(0, 1fr) auto;
