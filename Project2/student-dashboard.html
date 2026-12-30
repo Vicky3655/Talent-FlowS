@@ -132,7 +132,6 @@
                 </button>
             </div>
         </div>
-
         <!-- ── GOOGLE MEET / ZOOM NOTIFICATION TAB ── -->
         <div class="meet-alert-tab" id="meetAlertTab" style="display:none" role="region" aria-label="Scheduled live session">
             <div class="mat-left">
@@ -148,7 +147,8 @@
                 </div>
             </div>
             <div class="mat-actions">
-                <a class="mat-join-btn" id="meetTabJoin" href="#" target="_blank" rel="noopener noreferrer">Join meeting</a>
+                <span class="mat-waiting-pill" id="meetTabWaiting" hidden>Awaiting host link</span>
+                <a class="mat-join-btn" id="meetTabJoin" href="#" target="_blank" rel="noopener noreferrer" hidden>Join Google Meet</a>
             </div>
         </div>
 
@@ -237,9 +237,18 @@
                 </section>
 
             </div>
-
-            <!-- RIGHT COLUMN -->
+            
+          <!-- RIGHT COLUMN -->
             <div class="col-right">
+
+                <!-- Scheduled Google Meets -->
+                <section class="section-card" id="scheduledMeetsCard">
+                    <div class="sc-header">
+                        <h3>Scheduled Google Meets</h3>
+                        <span id="meetScheduleCount" class="badge-pill blue">0</span>
+                    </div>
+                    <div class="meet-schedule-list" id="meetScheduleList"></div>
+                </section>
 
                 <!-- Upcoming Deadlines -->
                 <section class="section-card">
