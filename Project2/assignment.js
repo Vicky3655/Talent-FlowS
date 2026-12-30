@@ -34,10 +34,12 @@ let currentStudentId = null;
 let activeFilter  = 'all';
 let activeSearch  = '';
 let currentSubmitId = null;
+let selectedFile = null;
 let hasLoadError = false;
 
-const CARD_RING_CIRCUMFERENCE  = 2 * Math.PI * 21; // r = 21 -> ~131.95
-const MODAL_RING_CIRCUMFERENCE = 2 * Math.PI * 50; // r = 50 -> ~314.16
+const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+const CARD_RING_CIRCUMFERENCE  = 2 * Math.PI * 21;
+const MODAL_RING_CIRCUMFERENCE = 2 * Math.PI * 50;
 
 /* ── Helpers ── */
 function daysUntil(dateStr) {
@@ -54,6 +56,33 @@ function formatDate(dateStr) {
 
 function formatDateTime(isoStr) {
     return new Date(isoStr).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function formatBytes(bytes) {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function safeExternalUrl(url) {
+    if (!url) return '';
+    try {
+        const parsed = new URL(url);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
+function extractAttachmentLabel(url) {
+    try {
+        const pathname = decodeURIComponent(new URL(url).pathname);
+        const rawName = pathname.split('/').pop() || '';
+        const clean = rawName.replace(/^\d{10,}_/, '');
+        if (pathname.includes('/assignment-submissions/') && clean) return clean;
+    } catch { /* fallback */ }
+    return url.replace(/^https?:\/\//, '');
 }
 
 function gradeLabel(score) {
@@ -107,6 +136,7 @@ function toUiAssignment(a) {
         grade: hasScore ? Math.min(100, Math.max(0, Math.round((Number(sub.score) / max) * 100))) : null,
         feedback: sub?.feedback || null,
         submittedAt: sub?.submittedAt || null,
+        submissionLink: sub?.submissionLink || sub?.link || '',
         gradedAt: sub?.gradedAt || null,
         maxScore: max,
     };
@@ -293,13 +323,22 @@ function buildCard(a, idx) {
                 </div>
             </div>`;
     } else if (a.status === 'submitted') {
+        const safeUrl = safeExternalUrl(a.submissionLink);
+        const fileStrip = safeUrl
+            ? `<a class="card-submitted-file" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+                   <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"/></svg>
+                   <span>${escapeHtml(extractAttachmentLabel(safeUrl))}</span>
+               </a>`
+            : '';
+
         topHTML += `
             <div class="card-submitted">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
                 </svg>
                 <span>Submitted ${formatDateTime(a.submittedAt)} · awaiting grading</span>
-            </div>`;
+            </div>
+            ${fileStrip}`;
     }
 
     let footerHTML = '<div class="card-footer">';
@@ -347,6 +386,79 @@ function updateChips() {
     document.getElementById('chipGradedCount').textContent    = ASSIGNMENTS.filter(a => a.status === 'graded').length;
 }
 
+/* ── Local File Picker & Dropzone ── */
+function setSelectedFile(file) {
+    const fileInput = document.getElementById('submitFile');
+    const dropzone  = document.getElementById('fileDropzone');
+    const chip      = document.getElementById('fileChip');
+    const nameEl    = document.getElementById('fileChipName');
+    const sizeEl    = document.getElementById('fileChipSize');
+
+    if (!file) {
+        selectedFile = null;
+        if (fileInput) fileInput.value = '';
+        if (chip) chip.hidden = true;
+        if (dropzone) dropzone.hidden = false;
+        return;
+    }
+
+    if (file.size > MAX_FILE_BYTES) {
+        showToast('File exceeds the 15 MB limit. Please choose a smaller file.', 'warning');
+        if (fileInput) fileInput.value = '';
+        return;
+    }
+
+    selectedFile = file;
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) sizeEl.textContent = formatBytes(file.size);
+    if (chip) chip.hidden = false;
+    if (dropzone) dropzone.hidden = true;
+}
+
+function setupFileUploadControls() {
+    const dropzone  = document.getElementById('fileDropzone');
+    const fileInput = document.getElementById('submitFile');
+    const clearBtn  = document.getElementById('clearSubmitFile');
+
+    if (!dropzone || !fileInput) return;
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInput.click();
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (file) setSelectedFile(file);
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('drag-over');
+        });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer?.files && e.dataTransfer.files[0];
+        if (file) setSelectedFile(file);
+    });
+
+    clearBtn?.addEventListener('click', () => setSelectedFile(null));
+}
+
 /* ── Submit modal ── */
 function openSubmitModal(id) {
     const a = ASSIGNMENTS.find(a => a.id === id);
@@ -361,6 +473,7 @@ function openSubmitModal(id) {
     else if (days === 0) dueText += ' (Due today)';
     document.getElementById('submitModalDue').textContent = dueText;
 
+    setSelectedFile(null);
     document.getElementById('submitLink').value = '';
     document.getElementById('submitNote').value = '';
 
@@ -369,6 +482,7 @@ function openSubmitModal(id) {
 
 function closeSubmitModal() {
     document.getElementById('submitModal').classList.remove('open');
+    setSelectedFile(null);
     currentSubmitId = null;
 }
 
@@ -388,11 +502,11 @@ function notifyInstructorOfSubmission(assignment) {
 
 /* ── Confirm submission ── */
 async function handleSubmit() {
-    const link = document.getElementById('submitLink').value.trim();
-    const note = document.getElementById('submitNote').value.trim();
+    const rawLink = document.getElementById('submitLink').value.trim();
+    const rawNote = document.getElementById('submitNote').value.trim();
 
-    if (!link && !note) {
-        showToast('Add a link or a note before submitting.', 'warning');
+    if (!selectedFile && !rawLink && !rawNote) {
+        showToast('Upload a file, add a link, or write a note before submitting.', 'warning');
         return;
     }
 
@@ -400,10 +514,28 @@ async function handleSubmit() {
     if (!a) return;
 
     const confirmBtn = document.getElementById('confirmSubmit');
+    const confirmLbl = document.getElementById('confirmSubmitLabel');
     confirmBtn.disabled = true;
 
     try {
-        await TalentFlowData.submitStudentAssignment(a.id, currentStudentId, { text: note, link });
+        let finalLink = rawLink;
+        let finalNote = rawNote;
+
+        if (selectedFile) {
+            if (confirmLbl) confirmLbl.textContent = 'Uploading file...';
+            const uploadedUrl = await TalentFlowData.uploadAssignmentFile(a.id, currentStudentId, selectedFile);
+            finalLink = uploadedUrl;
+
+            // Preserve an optional external link inside the note if the student provided both
+            if (rawLink) {
+                finalNote = finalNote
+                    ? `${finalNote}\n\nAdditional link: ${rawLink}`
+                    : `Additional link: ${rawLink}`;
+            }
+        }
+
+        if (confirmLbl) confirmLbl.textContent = 'Submitting...';
+        await TalentFlowData.submitStudentAssignment(a.id, currentStudentId, { text: finalNote, link: finalLink });
         await loadAssignments();
         closeSubmitModal();
         updateChips();
@@ -413,9 +545,11 @@ async function handleSubmit() {
         notifyInstructorOfSubmission(a);
     } catch (err) {
         console.error('Submitting assignment failed:', err);
-        showToast('Could not submit. Please try again.', 'error');
+        const detail = err?.message ? ` (${err.message})` : '';
+        showToast(`Could not submit${detail}. Please try again.`, 'error');
     } finally {
         confirmBtn.disabled = false;
+        if (confirmLbl) confirmLbl.textContent = 'Submit assignment';
     }
 }
 
@@ -452,7 +586,6 @@ function openGradeModal(id) {
         gradeIcon.classList.add(tierClass);
     }
 
-    // Reset animations to 0 before opening so they sweep in smoothly
     const ringFill = document.getElementById('gradeRingFill');
     const marker   = document.getElementById('spectrumMarker');
     if (ringFill) ringFill.style.strokeDashoffset = String(MODAL_RING_CIRCUMFERENCE);
@@ -466,7 +599,6 @@ function openGradeModal(id) {
                 ringFill.style.strokeDashoffset = String(MODAL_RING_CIRCUMFERENCE * (1 - pct / 100));
             }
             if (marker) {
-                // Clamp slightly at edges so the badge stays cleanly inside the modal
                 const clampedLeft = Math.min(96, Math.max(4, pct));
                 marker.style.left = `${clampedLeft}%`;
             }
@@ -527,6 +659,7 @@ function setupNavPopups() {
 /* ── DOMContentLoaded ── */
 document.addEventListener('DOMContentLoaded', async () => {
     setupNavPopups();
+    setupFileUploadControls();
     renderLoadingSkeleton();
 
     document.getElementById('filterTabs').addEventListener('click', e => {
