@@ -611,6 +611,125 @@ nav::after {
     transform: translateY(-1px);
 }
 
+/* ══ SCHEDULED GOOGLE MEETS CARD & STATUS PILLS ══ */
+.badge-pill.blue {
+    background: var(--surface-info-subtle);
+    color: var(--text-info);
+    border-color: var(--core-primary-200);
+}
+
+.mat-waiting-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: var(--radius-8);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: var(--text-inverted);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.mat-waiting-pill[hidden],
+.mat-join-btn[hidden] { display: none; }
+
+.meet-schedule-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-100);
+}
+
+.ms-item {
+    border: 1px solid var(--border-primary);
+    background: var(--surface-primary-subtle);
+    border-radius: var(--radius-8);
+    padding: var(--spacing-100);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-75);
+}
+
+.ms-item.is-unread {
+    border-color: var(--core-primary-200);
+    background: var(--surface-info-subtle);
+}
+
+.ms-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--spacing-75);
+}
+
+.ms-title {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ms-countdown {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    background: var(--surface-info-subtle);
+    color: var(--text-info);
+    border: 1px solid var(--core-primary-200);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.ms-countdown.live {
+    background: var(--surface-error-subtle);
+    color: var(--text-error);
+    border-color: var(--core-red-100);
+}
+
+.ms-meta {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+}
+
+.ms-agenda {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-secondary);
+}
+
+.ms-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-75);
+}
+
+.ms-join {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    background: var(--action-primary);
+    color: var(--text-inverted);
+    border-radius: var(--radius-6);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.ms-join:hover { background: var(--action-primary-hover); }
+
+.ms-pending {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text-warning);
+}
+
+
 /* ══ QUICK STATS (radius 16, padding 16 -> icon radius 8) ══ */
 .quick-stats {
     display: grid;
