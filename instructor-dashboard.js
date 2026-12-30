@@ -3,14 +3,22 @@
    instructor-dashboard.js
    ============================================================ */
 
-function waitForTalentFlowAuth(timeoutMs = 8000) {
-    if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
+function waitForBackend(timeoutMs = 10000) {
+    if (window.TalentFlowAuth && window.TalentFlowData) {
+        return Promise.resolve({
+            auth: window.TalentFlowAuth,
+            data: window.TalentFlowData,
+        });
+    }
     return new Promise((resolve) => {
         const start = Date.now();
         const timer = setInterval(() => {
-            if (window.TalentFlowAuth) {
+            if (window.TalentFlowAuth && window.TalentFlowData) {
                 clearInterval(timer);
-                resolve(window.TalentFlowAuth);
+                resolve({
+                    auth: window.TalentFlowAuth,
+                    data: window.TalentFlowData,
+                });
             } else if (Date.now() - start > timeoutMs) {
                 clearInterval(timer);
                 resolve(null);
@@ -26,6 +34,38 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function safeExternalUrl(url) {
+    if (!url) return '';
+    try {
+        const parsed = new URL(url);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
+function extractSubmissionFileName(url) {
+    try {
+        const pathname = decodeURIComponent(new URL(url).pathname);
+        const rawName = pathname.split('/').pop() || '';
+        const clean = rawName.replace(/^\d{10,}_/, '');
+        if (pathname.includes('/assignment-submissions/') && clean) {
+            return clean;
+        }
+    } catch { /* fallback below */ }
+    return url.replace(/^https?:\/\//, '');
+}
+
+function isScoreGraded(sub) {
+    return Boolean(
+        sub &&
+        sub.score !== null &&
+        sub.score !== undefined &&
+        sub.score !== '' &&
+        !Number.isNaN(Number(sub.score))
+    );
 }
 
 /* ── STATE ── */
@@ -56,6 +96,7 @@ const CLASS_ENGAGEMENT = {
 let GRADING_SCHEDULE = [];
 let currentInstructorId = null;
 let activeSubmissionsTab = 'pending';
+let cachedBackend = null;
 
 /* ── LOADING SKELETONS & ERROR / EMPTY STATES ── */
 function renderSkeletonList(container, rows = 3) {
@@ -107,7 +148,7 @@ function animateNumber(el, target, suffix = '', duration = 500) {
     requestAnimationFrame(step);
 }
 
-/* ── SPARKLINE DRAWER (Flat crisp stroke, no gradient fade) ── */
+/* ── SPARKLINE DRAWER ── */
 function drawSparkline(canvasId, points, color = '#2563EB') {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -161,7 +202,7 @@ function computeDerivedData() {
             submittedTotalCount++;
             if (a.dueDate && s.submittedAt.slice(0, 10) <= a.dueDate) onTimeCount++;
 
-            if (s.score === null || s.score === undefined) {
+            if (!isScoreGraded(s)) {
                 pendingCount++;
                 pendingList.push({
                     id: `${a.id}::${s.studentId}`,
@@ -172,10 +213,12 @@ function computeDerivedData() {
                     maxScore: max,
                     studentName: studentInfo(s.studentId).name,
                     dueLabel: formatShortDate(s.submittedAt),
-                    studentNote: s.submissionText || s.link ? (s.link || s.submissionText) : '',
+                    submissionText: s.submissionText || s.text || '',
+                    submissionLink: s.submissionLink || s.link || '',
                 });
             } else {
-                gradedSum += (s.score / max) * 100;
+                const numericScore = Number(s.score);
+                gradedSum += (numericScore / max) * 100;
                 gradedCount++;
                 gradedList.push({
                     id: `${a.id}::${s.studentId}`,
@@ -184,7 +227,7 @@ function computeDerivedData() {
                     title: a.title,
                     course: a.course,
                     studentName: studentInfo(s.studentId).name,
-                    grade: Math.round((s.score / max) * 100),
+                    grade: Math.round((numericScore / max) * 100),
                 });
                 if (s.gradedAt) {
                     const dayStr = s.gradedAt.slice(0, 10);
@@ -236,11 +279,12 @@ function computeDerivedData() {
         .slice(0, 6);
 }
 
-async function loadData() {
+async function loadData(dataApi) {
+    const api = dataApi || cachedBackend?.data || window.TalentFlowData;
     const [courses, assignments, students] = await Promise.all([
-        window.TalentFlowData.getCourses(currentInstructorId),
-        window.TalentFlowData.getAssignments(currentInstructorId),
-        window.TalentFlowData.getStudentsForInstructor(currentInstructorId).catch(() => []),
+        api.getCourses(currentInstructorId),
+        api.getAssignments(currentInstructorId),
+        api.getStudentsForInstructor(currentInstructorId).catch(() => []),
     ]);
     COURSES = courses || [];
     ASSIGNMENTS = assignments || [];
@@ -547,6 +591,43 @@ function renderSchedule() {
 /* ── MODAL INTERACTION ── */
 let targetGradingId = null;
 
+function renderSubmissionPreview(container, submission) {
+    if (!container) return;
+
+    const noteText = (submission.submissionText || '').trim();
+    const safeUrl  = safeExternalUrl(submission.submissionLink);
+
+    let html = '<span class="fp-label">Student submission</span>';
+
+    if (noteText) {
+        html += `<p class="fp-note">${escapeHtml(noteText)}</p>`;
+    } else if (safeUrl) {
+        html += `<p class="file-preview-empty">File attached below (no written note).</p>`;
+    } else {
+        html += `<p class="file-preview-empty">No written note or file attached.</p>`;
+    }
+
+    if (safeUrl) {
+        const fileName = extractSubmissionFileName(safeUrl);
+        html += `
+            <a class="fp-file-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
+                </svg>
+                <span>Open file: ${escapeHtml(fileName)}</span>
+            </a>`;
+
+        const lower = safeUrl.split('?')[0].toLowerCase();
+        if (/\.(png|jpe?g|gif|webp)$/.test(lower)) {
+            html += `<div class="fp-media-box"><img class="fp-media-img" src="${escapeHtml(safeUrl)}" alt="${escapeHtml(fileName)}"></div>`;
+        } else if (/\.pdf$/.test(lower)) {
+            html += `<div class="fp-media-box"><iframe class="fp-media-pdf" src="${escapeHtml(safeUrl)}#toolbar=1&navpanes=0" title="${escapeHtml(fileName)}"></iframe></div>`;
+        }
+    }
+
+    container.innerHTML = html;
+}
+
 function openGradeModal(id) {
     const submission = SUBMISSIONS.pending.find(s => s.id === id);
     if (!submission) return;
@@ -555,9 +636,7 @@ function openGradeModal(id) {
     document.getElementById('gradeModalDetail').textContent = `${submission.studentName} · ${submission.course}`;
 
     const filePreview = document.getElementById('studentFilePreview');
-    filePreview.innerHTML = submission.studentNote
-        ? `<span>${escapeHtml(submission.studentNote)}</span>`
-        : `<span class="file-preview-empty">No written note attached.</span>`;
+    renderSubmissionPreview(filePreview, submission);
 
     const scoreInput = document.getElementById('gradeValue');
     scoreInput.classList.remove('input-error');
@@ -570,6 +649,14 @@ function openGradeModal(id) {
 
 window.openGradeModal = openGradeModal;
 
+function closeGradeModal() {
+    const gradeModal = document.getElementById('gradeModal');
+    const filePreview = document.getElementById('studentFilePreview');
+    if (filePreview) filePreview.innerHTML = '';
+    gradeModal?.classList.remove('open');
+    targetGradingId = null;
+}
+
 function initModals() {
     const gradeModal = document.getElementById('gradeModal');
     const closeGrade = document.getElementById('closeGradeModal');
@@ -580,11 +667,14 @@ function initModals() {
     const closeCreate = document.getElementById('closeCreateModal');
     const confirmCreate = document.getElementById('confirmCreateAssignment');
 
-    [gradeModal, addAssignmentModal].forEach(m => {
-        m?.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    gradeModal?.addEventListener('click', e => {
+        if (e.target === gradeModal) closeGradeModal();
+    });
+    addAssignmentModal?.addEventListener('click', e => {
+        if (e.target === addAssignmentModal) addAssignmentModal.classList.remove('open');
     });
 
-    closeGrade?.addEventListener('click', () => gradeModal.classList.remove('open'));
+    closeGrade?.addEventListener('click', closeGradeModal);
 
     confirmGrade?.addEventListener('click', async () => {
         const submission = SUBMISSIONS.pending.find(s => s.id === targetGradingId);
@@ -610,7 +700,8 @@ function initModals() {
 
         confirmGrade.disabled = true;
         try {
-            await window.TalentFlowData.updateSubmissions(assignment.id, updatedSubmissions);
+            const dataApi = cachedBackend?.data || window.TalentFlowData;
+            await dataApi.updateSubmissions(assignment.id, updatedSubmissions);
             assignment.submissions = updatedSubmissions;
             computeDerivedData();
             updateUIElements();
@@ -620,8 +711,7 @@ function initModals() {
             renderRadar();
             renderSchedule();
             showToast(`Graded successfully. Score: ${score}/${submission.maxScore}`, 'success');
-            gradeModal.classList.remove('open');
-            targetGradingId = null;
+            closeGradeModal();
         } catch (err) {
             console.error('Saving grade failed:', err);
             showToast('Could not save grade. Please try again.', 'error');
@@ -668,7 +758,8 @@ function initModals() {
         confirmCreate.textContent = 'Publishing...';
 
         try {
-            const newId = await window.TalentFlowData.saveAssignment(currentInstructorId, {
+            const dataApi = cachedBackend?.data || window.TalentFlowData;
+            const newId = await dataApi.saveAssignment(currentInstructorId, {
                 title,
                 course,
                 instructions,
@@ -721,7 +812,7 @@ function initProfilePopup() {
 
     document.getElementById('navLogoutLink')?.addEventListener('click', (e) => {
         e.preventDefault();
-        window.TalentFlowAuth?.logOut();
+        (cachedBackend?.auth || window.TalentFlowAuth)?.logOut();
     });
 }
 
@@ -757,15 +848,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     initModals();
     initWelcomeDismiss();
 
-    const auth = await waitForTalentFlowAuth();
-    if (!auth) {
-        showToast('Could not load auth provider.', 'error');
+    cachedBackend = await waitForBackend();
+    if (!cachedBackend) {
+        showToast('Could not connect to backend services.', 'error');
         return;
     }
 
     let user;
     try {
-        user = await auth.requireAuth();
+        user = await cachedBackend.auth.requireAuth();
     } catch (err) {
         console.error('Auth check failed:', err);
         return;
