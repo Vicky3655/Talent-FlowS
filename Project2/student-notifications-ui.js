@@ -168,6 +168,12 @@
 .tf-sn-empty { padding: 32px 18px; text-align: center; color: #94A3B8; font-size: 13px; }
 .tf-sn-backdrop { display: none; position: fixed; inset: 0; z-index: 1100; }
 .tf-sn-backdrop.open { display: block; }
+.tf-sn-pending-link {
+    display: inline-block; margin-top: 6px;
+    font-size: 11.5px; font-weight: 600; color: #C2410C;
+    background: #FFF7ED; border: 1px solid #FFEDD5;
+    padding: 3px 8px; border-radius: 6px;
+}
 
 #tf-sn-toasts {
     position: fixed; right: 16px; bottom: 16px; z-index: 2500;
@@ -276,8 +282,7 @@
         if (n.type === 'assignment_created') return ICON.assignment;
         return ICON.book;
     }
-
-    function renderItem(n, highlight) {
+   function renderItem(n, highlight) {
         const isMeeting = n.type === 'meeting_scheduled';
         const isAssignment = n.type === 'assignment_created';
         const onAssignmentsPage = (window.location.pathname || '').toLowerCase().endsWith('assignment.html');
@@ -290,10 +295,14 @@
         }
 
         let action = '';
-        if (isMeeting && isMeetingLink(n.meetLink)) {
-            action = meetingHasEnded(n)
-                ? '<span class="tf-sn-ended">This meeting has ended</span>'
-                : `<a class="tf-sn-join" href="${escapeHtml(n.meetLink)}" target="_blank" rel="noopener noreferrer">${ICON.video} ${meetingProviderLabel(n.meetLink)}</a>`;
+        if (isMeeting) {
+            if (meetingHasEnded(n)) {
+                action = '<span class="tf-sn-ended">This meeting has ended</span>';
+            } else if (isMeetingLink(n.meetLink)) {
+                action = `<a class="tf-sn-join" href="${escapeHtml(n.meetLink)}" target="_blank" rel="noopener noreferrer">${ICON.video} ${meetingProviderLabel(n.meetLink)}</a>`;
+            } else {
+                action = '<span class="tf-sn-pending-link">Scheduled · Waiting for host link</span>';
+            }
         } else if (isAssignment && CFG.assignmentsUrl && !onAssignmentsPage) {
             action = `<a class="tf-sn-join" href="${escapeHtml(CFG.assignmentsUrl)}">${ICON.assignment} View assignment</a>`;
         }
@@ -309,6 +318,7 @@
                 </div>
             </div>`;
     }
+
 
     function showLiveToast(n, onClick) {
         let host = document.getElementById('tf-sn-toasts');
@@ -431,13 +441,18 @@
             highlightIds.clear();
             render();
         }
+       function arrivalKey(n) {
+            return `${n.id}:${n.meetLink ? 'linked' : 'pending'}`;
+        }
 
         function announceArrivals(latest) {
-            const fresh = latest.filter((n) => !n.read && !knownIds.has(n.id));
-            latest.forEach((n) => knownIds.add(n.id));
+            const fresh = latest.filter((n) => !n.read && !knownIds.has(arrivalKey(n)));
+            latest.forEach((n) => knownIds.add(arrivalKey(n)));
             if (!initialized) { initialized = true; return; }
             fresh.slice(0, 2).forEach((n) => showLiveToast(n, open));
         }
+
+      
 
         async function doRefresh() {
             const [latest, count] = await Promise.all([
