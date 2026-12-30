@@ -1,18 +1,23 @@
-
 /* ============================================================
-   TALENT FLOW  |  courses.js
-   ------------------------------------------------------------
-   Student Course Catalog + In-App PDF/Video/Document Viewer.
+   TALENT FLOW  |  courses.js  (Student Course Catalog)
    ============================================================ */
 
-function waitForTalentFlowAuth(timeoutMs = 8000) {
-    if (window.TalentFlowAuth) return Promise.resolve(window.TalentFlowAuth);
+function waitForBackend(timeoutMs = 10000) {
+    if (window.TalentFlowAuth && window.TalentFlowData) {
+        return Promise.resolve({
+            auth: window.TalentFlowAuth,
+            data: window.TalentFlowData,
+        });
+    }
     return new Promise((resolve) => {
         const start = Date.now();
         const timer = setInterval(() => {
-            if (window.TalentFlowAuth) {
+            if (window.TalentFlowAuth && window.TalentFlowData) {
                 clearInterval(timer);
-                resolve(window.TalentFlowAuth);
+                resolve({
+                    auth: window.TalentFlowAuth,
+                    data: window.TalentFlowData,
+                });
             } else if (Date.now() - start > timeoutMs) {
                 clearInterval(timer);
                 resolve(null);
@@ -38,6 +43,24 @@ function safeHttpUrl(url) {
     } catch {
         return '';
     }
+}
+
+function normalizeExternalUrl(url) {
+    const s = String(url || '').trim();
+    if (!s || s === '#') return '';
+    const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+    try {
+        const parsed = new URL(withProto);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
+function formatExperienceText(exp) {
+    if (exp === null || exp === undefined || String(exp).trim() === '') return '';
+    const s = String(exp).trim();
+    return /^\d+$/.test(s) ? `${s} yr${s === '1' ? '' : 's'}` : s;
 }
 
 function getFileExtension(name, url) {
@@ -78,7 +101,7 @@ let myEnrollments = new Set();
 let searchTerm = '';
 let activeFilter = 'all';
 let hasLoadError = false;
-let cachedAuth = null;
+let cachedBackend = null;
 
 const notifiedMaterialAccess = new Set();
 
@@ -105,18 +128,20 @@ async function fetchCatalogAndRender() {
     hasLoadError = false;
     renderSkeletonGrid();
 
-    if (!cachedAuth) {
-        cachedAuth = await waitForTalentFlowAuth();
+    if (!cachedBackend) {
+        cachedBackend = await waitForBackend();
     }
-    if (!cachedAuth) {
+    if (!cachedBackend) {
         hasLoadError = true;
         render();
-        showToast('Could not load auth provider.', 'error');
+        showToast('Could not connect to backend services. Refresh the page.', 'error');
         return;
     }
 
+    const { auth, data } = cachedBackend;
+
     try {
-        await cachedAuth.requireAuth();
+        await auth.requireAuth();
     } catch (err) {
         console.error('Auth verification failed:', err);
         return;
@@ -124,8 +149,8 @@ async function fetchCatalogAndRender() {
 
     try {
         const [courses, enrollments] = await Promise.all([
-            window.TalentFlowData.getPublishedCourses(),
-            cachedAuth.listMyEnrollments().catch(() => []),
+            data.getPublishedCourses(),
+            auth.listMyEnrollments().catch(() => []),
         ]);
         allCourses = courses || [];
         myEnrollments = new Set((enrollments || []).map(e => e.courseId));
@@ -140,7 +165,7 @@ async function fetchCatalogAndRender() {
 
     document.getElementById('logoutBtn')?.addEventListener('click', (e) => {
         e.preventDefault();
-        cachedAuth.logOut();
+        auth.logOut();
     });
 }
 
@@ -377,7 +402,8 @@ function notifyInstructorOfMaterialAccess(course) {
 async function enroll(courseId, btn) {
     const course = allCourses.find(c => c.id === courseId);
     if (!course) return;
-    const auth = window.TalentFlowAuth;
+    const auth = cachedBackend?.auth || window.TalentFlowAuth;
+    if (!auth) return;
 
     btn.disabled = true;
     btn.textContent = 'Enrolling...';
@@ -499,7 +525,7 @@ function openInAppViewer(file) {
 function closeInAppViewer() {
     const modal = document.getElementById('mediaViewerModal');
     const stage = document.getElementById('viewerStage');
-    if (stage) stage.innerHTML = ''; // stops video playback / frees iframe cleanly
+    if (stage) stage.innerHTML = '';
     modal?.classList.remove('open');
     if (!document.getElementById('materialsModal')?.classList.contains('open')) {
         document.body.style.overflow = '';
@@ -576,23 +602,6 @@ function closeCourseMaterialsModal() {
         document.body.style.overflow = '';
     }
 }
-function formatExperienceText(exp) {
-    if (exp === null || exp === undefined || String(exp).trim() === '') return '';
-    const s = String(exp).trim();
-    return /^\d+$/.test(s) ? `${s} yr${s === '1' ? '' : 's'}` : s;
-}
-
-function normalizeExternalUrl(url) {
-    const s = String(url || '').trim();
-    if (!s || s === '#') return '';
-    const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
-    try {
-        const parsed = new URL(withProto);
-        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
-    } catch {
-        return '';
-    }
-}
 
 /* ── PUBLIC INSTRUCTOR PROFILE MODAL (DATABASE-SYNCED) ── */
 async function openInstructorProfileModal(courseId) {
@@ -613,14 +622,12 @@ async function openInstructorProfileModal(courseId) {
     const linksEl     = document.getElementById('instSocialLinks');
     const coursesList = document.getElementById('instCoursesList');
 
-    // Compute real stats across this instructor's published courses
     const instructorCourses = allCourses.filter(c =>
         (course.instructorId && c.instructorId === course.instructorId) ||
         (!course.instructorId && c.instructorName && c.instructorName === course.instructorName)
     );
     const totalLessons = instructorCourses.reduce((sum, ic) => sum + (Number(ic.lessons) || 0), 0);
 
-    // Seed immediate known values and show modal right away with loading state
     const initialName = course.instructorName || 'Talent Flow Instructor';
     nameEl.textContent     = initialName;
     titleEl.textContent    = 'Loading profile...';
@@ -673,17 +680,16 @@ async function openInstructorProfileModal(courseId) {
     modal.classList.add('open');
     document.body.style.overflow = 'hidden';
 
-    // Fetch live instructor details from the database
     let profile = null;
-    if (course.instructorId && window.TalentFlowData?.getPublicProfile) {
+    const dataApi = cachedBackend?.data || window.TalentFlowData;
+    if (course.instructorId && dataApi?.getPublicProfile) {
         try {
-            profile = await window.TalentFlowData.getPublicProfile(course.instructorId);
+            profile = await dataApi.getPublicProfile(course.instructorId);
         } catch (err) {
             console.error('Could not fetch instructor public profile:', err);
         }
     }
 
-    // Stop if the user closed the modal before fetch resolved
     if (!modal.classList.contains('open')) return;
 
     const p = profile || {};
@@ -716,7 +722,6 @@ async function openInstructorProfileModal(courseId) {
         bioEl.classList.add('is-empty');
     }
 
-    // Education & background (only what instructor filled in DB)
     const eduParts = [p.education, expStr ? `${expStr} teaching experience` : ''].filter(Boolean);
     if (eduParts.length) {
         eduEl.textContent = eduParts.join(' · ');
@@ -726,7 +731,6 @@ async function openInstructorProfileModal(courseId) {
         eduEl.classList.add('is-empty');
     }
 
-    // Expertise tags (supports array or comma-separated string from DB)
     const tags = Array.isArray(p.expertise)
         ? p.expertise.map(t => String(t).trim()).filter(Boolean)
         : String(p.expertise || '').split(',').map(t => t.trim()).filter(Boolean);
@@ -737,7 +741,6 @@ async function openInstructorProfileModal(courseId) {
         expPillsEl.innerHTML = '<span class="inst-detail-val is-empty">Not specified</span>';
     }
 
-    // Links from DB (Website, LinkedIn, GitHub, Email)
     const websiteUrl  = normalizeExternalUrl(p.website);
     const linkedinUrl = normalizeExternalUrl(p.linkedin);
     const githubUrl   = normalizeExternalUrl(p.github);
@@ -768,6 +771,23 @@ async function openInstructorProfileModal(courseId) {
         </a>`;
     }
     linksEl.innerHTML = linksHtml;
+}
+
+function closeInstructorProfileModal() {
+    document.getElementById('instructorProfileModal').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+function highlightCourseCard(courseId) {
+    const btn = document.querySelector(`.course-btn[data-id="${courseId}"]`);
+    const card = btn ? btn.closest('.course-card') : null;
+    if (!card) {
+        showToast('That course is hidden by your current filter or search. Try All courses.', 'info');
+        return;
+    }
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('course-card-highlight');
+    setTimeout(() => card.classList.remove('course-card-highlight'), 1600);
 }
 
 /* ── MODAL EVENT LISTENERS ── */
