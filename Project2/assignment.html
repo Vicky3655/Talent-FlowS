@@ -182,9 +182,9 @@
     </div>
 </div>
 
-<!-- ══ GRADE DETAIL MODAL ══ -->
+<!-- ══ GRADE DETAIL MODAL (VIEW SCORE CARD) ══ -->
 <div class="modal" id="gradeModal" role="dialog" aria-modal="true" aria-labelledby="gradeModalTitle">
-    <div class="modal-box">
+    <div class="modal-box modal-scorecard">
         <button class="modal-close" id="gradeModalClose" aria-label="Close modal">
             <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -196,19 +196,76 @@
                 </svg>
             </div>
             <div>
-                <h2 id="gradeModalTitle">Grade result</h2>
+                <h2 id="gradeModalTitle">Score card</h2>
                 <p id="gradeModalCourse" class="modal-sub"></p>
             </div>
         </div>
 
-        <div class="grade-display">
-            <div class="grade-circle" id="gradeCircle">
-                <span id="gradeScore">—</span>
-                <span class="grade-denom">/100</span>
+        <!-- Radial Gauge + Breakdown -->
+        <div class="grade-display" id="gradeDisplay">
+            <div class="grade-ring-wrap" aria-label="Score percentage gauge">
+                <svg class="grade-ring-svg" viewBox="0 0 120 120" width="116" height="116" aria-hidden="true">
+                    <circle class="grade-ring-track" cx="60" cy="60" r="50"></circle>
+                    <circle class="grade-ring-fill" id="gradeRingFill" cx="60" cy="60" r="50"
+                            stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+                </svg>
+                <div class="grade-ring-center">
+                    <span class="grade-ring-pct" id="gradeScore">—</span>
+                    <span class="grade-ring-sub" id="gradeRawMini">/100</span>
+                </div>
             </div>
+
             <div class="grade-meta">
-                <p class="grade-label" id="gradeLabel">—</p>
+                <span class="grade-tier-pill" id="gradeLabel">—</span>
                 <p class="grade-date" id="gradeDate"></p>
+                <div class="grade-stats-row">
+                    <div class="gs-pill">
+                        <span class="gs-pill-label">Points</span>
+                        <span class="gs-pill-val" id="gradePointsVal">—</span>
+                    </div>
+                    <div class="gs-pill">
+                        <span class="gs-pill-label">Standing</span>
+                        <span class="gs-pill-val" id="gradeStandingVal">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Spectrum Chart -->
+        <div class="spectrum-card" aria-label="Score position on grading scale">
+            <div class="spectrum-header">
+                <span class="spectrum-title">Score measurement</span>
+                <span class="spectrum-next" id="spectrumNext">—</span>
+            </div>
+
+            <div class="spectrum-track-wrap">
+                <div class="spectrum-marker" id="spectrumMarker" style="left:0%">
+                    <span class="spectrum-marker-tag" id="spectrumMarkerTag">0%</span>
+                    <span class="spectrum-marker-pin" aria-hidden="true"></span>
+                </div>
+                <div class="spectrum-bar">
+                    <span class="sb-seg sb-low" style="width:50%" title="Needs improvement: 0–49%"></span>
+                    <span class="sb-seg sb-pass" style="width:10%" title="Pass: 50–59%"></span>
+                    <span class="sb-seg sb-merit" style="width:15%" title="Merit: 60–74%"></span>
+                    <span class="sb-seg sb-dist" style="width:15%" title="Distinction: 75–89%"></span>
+                    <span class="sb-seg sb-high" style="width:10%" title="Outstanding: 90–100%"></span>
+                </div>
+                <div class="spectrum-ticks">
+                    <span style="left:0%">0</span>
+                    <span style="left:50%">50</span>
+                    <span style="left:60%">60</span>
+                    <span style="left:75%">75</span>
+                    <span style="left:90%">90</span>
+                    <span style="left:100%">100</span>
+                </div>
+            </div>
+
+            <div class="spectrum-legend">
+                <span><i class="lg-dot low"></i>0–49</span>
+                <span><i class="lg-dot pass"></i>50–59 Pass</span>
+                <span><i class="lg-dot merit"></i>60–74 Merit</span>
+                <span><i class="lg-dot dist"></i>75–89 Dist.</span>
+                <span><i class="lg-dot high"></i>90+ Outst.</span>
             </div>
         </div>
 
@@ -224,7 +281,6 @@
 <!-- ══ TOAST CONTAINER ══ -->
 <div id="toastContainer" aria-live="polite"></div>
 
-<script src="notifications-store.js"></script>
 <script src="notifications-store.js"></script>
 <script src="student-notifications-ui.js"></script>
 <script src="assignment.js"></script>
