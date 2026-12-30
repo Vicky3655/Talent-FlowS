@@ -1,5 +1,6 @@
+
 // ═══════════════════════════════════════════
-//  DATA & STATE
+//  DATA & STATE (Instructor Courses)
 // ═══════════════════════════════════════════
 let courses = [];
 
@@ -18,6 +19,16 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function safeFileUrl(url) {
+    if (!url) return '';
+    try {
+        const u = new URL(url);
+        return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+    } catch {
+        return '';
+    }
 }
 
 // ═══════════════════════════════════════════
@@ -159,9 +170,29 @@ function renderCourses() {
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" /></svg>
                     Edit
                 </button>
+                <button class="card-action-btn danger" onclick="deleteCourse('${c.id}')" title="Delete course" aria-label="Delete ${escapeHtml(c.title)}">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>
+                </button>
             </div>
         </div>
     `).join('');
+}
+
+async function deleteCourse(id) {
+    const course = courses.find(c => c.id === id);
+    if (!course) return;
+    if (!confirm(`Delete "${course.title}"? This will remove the course and its uploaded files.`)) return;
+
+    try {
+        await TalentFlowData.deleteCourse(id, course.materials || []);
+        courses = courses.filter(c => c.id !== id);
+        if (drawerCourseId === id) closeDrawer();
+        renderCourses();
+        showToast('Course deleted', `"${course.title}" has been removed.`, 'info');
+    } catch (err) {
+        console.error('Deleting course failed:', err);
+        showToast('Delete failed', err?.message || 'Could not delete the course.', 'error');
+    }
 }
 
 function resetCourseFilters() {
@@ -354,11 +385,17 @@ function showThumbPreview(src) {
 }
 
 function addPendingFiles(fileList) {
+    const MAX_MAT_SIZE = 200 * 1024 * 1024;
     Array.from(fileList).forEach(f => {
+        if (f.size > MAX_MAT_SIZE) {
+            showToast('File too large', `"${f.name}" exceeds the 200 MB limit.`, 'warn');
+            return;
+        }
         pendingMaterials.push({
             name: f.name,
             size: formatSize(f.size),
             type: fileType(f.name),
+            mimeType: f.type || '',
             _file: f
         });
     });
@@ -369,7 +406,7 @@ function renderPendingFiles() {
     const list = document.getElementById('uploaded-files-list');
     list.innerHTML = pendingMaterials.map((m, i) => `
         <div class="file-item" style="animation-delay:${i * 40}ms">
-            <span class="file-icon ${m.type}">${m.type.toUpperCase()}</span>
+            <span class="file-icon ${escapeHtml(m.type)}">${escapeHtml((m.type || 'file').toUpperCase())}</span>
             <span class="file-name">${escapeHtml(m.name)}</span>
             <span class="file-size">${escapeHtml(m.size)}</span>
             <button class="file-remove" type="button" aria-label="Remove file" onclick="removePendingFile(${i})">
@@ -416,6 +453,39 @@ async function submitCourse() {
         }
     }
 
+    // Upload any newly staged material files to Supabase Storage
+    const toUpload = pendingMaterials.filter(m => m._file);
+    const uploadedMaterials = [];
+    const folderKey = editingCourseId || 'draft';
+
+    try {
+        let idx = 0;
+        for (const m of pendingMaterials) {
+            if (m._file) {
+                idx++;
+                submitBtn.textContent = `Uploading file ${idx}/${toUpload.length}...`;
+                const uploaded = await TalentFlowData.uploadCourseMaterial(currentInstructorId, folderKey, m._file);
+                uploadedMaterials.push({
+                    name: m.name,
+                    size: m.size,
+                    type: m.type,
+                    url: uploaded.url,
+                    path: uploaded.path,
+                    mimeType: uploaded.mimeType,
+                });
+            } else {
+                const { _file, ...rest } = m;
+                uploadedMaterials.push(rest);
+            }
+        }
+    } catch (err) {
+        console.error('Uploading course materials failed:', err);
+        showToast('Upload failed', err?.message || 'Could not upload material files. Check storage bucket.', 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+        return;
+    }
+
     const courseData = {
         title,
         desc: document.getElementById('f-desc').value.trim(),
@@ -424,7 +494,7 @@ async function submitCourse() {
         lessons: parseInt(document.getElementById('f-lessons').value, 10) || 1,
         status: document.getElementById('f-status').value,
         notify: document.getElementById('f-notify').checked,
-        materials: pendingMaterials.map(({ _file, ...rest }) => rest)
+        materials: uploadedMaterials,
     };
 
     submitBtn.textContent = 'Saving...';
@@ -437,7 +507,7 @@ async function submitCourse() {
             showToast('Course updated', `"${title}" has been saved.`, 'success');
         } else {
             const newId = await TalentFlowData.saveCourse(currentInstructorId, courseData);
-            courses.push({ id: newId, ...courseData });
+            courses.unshift({ id: newId, ...courseData });
             showToast('Course created', `"${title}" added to your courses.`, 'success');
         }
         renderCourses();
@@ -468,24 +538,56 @@ function initDrawer() {
     });
 
     const drawerInput = document.getElementById('drawer-file-input');
-    document.getElementById('drawer-upload-btn').addEventListener('click', () => drawerInput.click());
+    const uploadBtn = document.getElementById('drawer-upload-btn');
+    uploadBtn.addEventListener('click', () => drawerInput.click());
+
     drawerInput.addEventListener('change', async () => {
         if (!drawerCourseId) return;
         const course = courses.find(c => c.id === drawerCourseId);
-        const addedCount = drawerInput.files.length;
-        Array.from(drawerInput.files).forEach(f => {
-            course.materials.push({ name: f.name, size: formatSize(f.size), type: fileType(f.name) });
-        });
+        if (!course) return;
+
+        const files = Array.from(drawerInput.files || []);
         drawerInput.value = '';
-        renderDrawerFiles(course);
-        renderCourses();
-        showToast('Files uploaded', `${addedCount} file(s) added to "${course.title}".`, 'success');
+        if (!files.length) return;
+
+        const originalHtml = uploadBtn.innerHTML;
+        uploadBtn.disabled = true;
 
         try {
-            await TalentFlowData.updateCourseMaterials(course.id, course.materials);
+            let uploadedCount = 0;
+            for (let i = 0; i < files.length; i++) {
+                const f = files[i];
+                if (f.size > 200 * 1024 * 1024) {
+                    showToast('File too large', `"${f.name}" exceeds 200 MB.`, 'warn');
+                    continue;
+                }
+                uploadBtn.textContent = `Uploading ${i + 1}/${files.length}...`;
+                const uploaded = await TalentFlowData.uploadCourseMaterial(currentInstructorId, course.id, f);
+                course.materials.push({
+                    name: f.name,
+                    size: formatSize(f.size),
+                    type: fileType(f.name),
+                    url: uploaded.url,
+                    path: uploaded.path,
+                    mimeType: uploaded.mimeType,
+                });
+                uploadedCount++;
+            }
+
+            if (uploadedCount > 0) {
+                await TalentFlowData.updateCourseMaterials(course.id, course.materials);
+                renderDrawerFiles(course);
+                document.getElementById('drawer-subtitle').textContent =
+                    `${course.materials.length} material${course.materials.length !== 1 ? 's' : ''} · ${capitalize(course.status)}`;
+                renderCourses();
+                showToast('Files uploaded', `${uploadedCount} file(s) added to "${course.title}".`, 'success');
+            }
         } catch (err) {
-            console.error('Saving materials failed:', err);
-            showToast('Sync failed', 'Files are shown here but may not have saved. Try refreshing.', 'warn');
+            console.error('Uploading drawer materials failed:', err);
+            showToast('Upload failed', err?.message || 'Could not upload file. Check storage bucket.', 'error');
+        } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = originalHtml;
         }
     });
 }
@@ -520,27 +622,34 @@ function renderDrawerFiles(course) {
         container.innerHTML = '<p class="activity-empty">No materials uploaded yet.</p>';
         return;
     }
-    container.innerHTML = course.materials.map((m, i) => `
+    container.innerHTML = course.materials.map((m, i) => {
+        const url = safeFileUrl(m.url);
+        return `
         <div class="file-item" style="animation-delay:${i * 40}ms">
-            <span class="file-icon ${m.type}">${m.type.toUpperCase()}</span>
+            <span class="file-icon ${escapeHtml(m.type)}">${escapeHtml((m.type || 'file').toUpperCase())}</span>
             <span class="file-name">${escapeHtml(m.name)}</span>
             <span class="file-size">${escapeHtml(m.size)}</span>
+            ${url ? `<a class="file-open-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
             <button class="file-remove" type="button" aria-label="Remove file" onclick="removeDrawerFile('${course.id}',${i})">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
             </button>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 }
 
 async function removeDrawerFile(courseId, idx) {
     const course = courses.find(c => c.id === courseId);
-    course.materials.splice(idx, 1);
+    if (!course) return;
+    const [removed] = course.materials.splice(idx, 1);
     renderDrawerFiles(course);
     document.getElementById('drawer-subtitle').textContent = `${course.materials.length} material${course.materials.length !== 1 ? 's' : ''} · ${capitalize(course.status)}`;
     renderCourses();
 
     try {
         await TalentFlowData.updateCourseMaterials(course.id, course.materials);
+        if (removed?.path) {
+            await TalentFlowData.removeCourseMaterialFile(removed.path);
+        }
     } catch (err) {
         console.error('Removing material failed to sync:', err);
         showToast('Sync failed', 'Removed here but may not have saved. Try refreshing.', 'warn');
@@ -735,13 +844,13 @@ function initMobileMenu() {
 //  UTILS
 // ═══════════════════════════════════════════
 function fileType(name) {
-    const ext = name.split('.').pop().toLowerCase();
+    const ext = (name || '').split('.').pop().toLowerCase();
     if (ext === 'pdf') return 'pdf';
-    if (['doc','docx'].includes(ext)) return 'doc';
-    if (['ppt','pptx'].includes(ext)) return 'ppt';
-    if (['mp4','mov','avi'].includes(ext)) return 'vid';
-    if (['png','jpg','jpeg','gif','webp'].includes(ext)) return 'img';
-    if (ext === 'zip') return 'zip';
+    if (['doc', 'docx', 'xls', 'xlsx', 'txt', 'csv'].includes(ext)) return 'doc';
+    if (['ppt', 'pptx'].includes(ext)) return 'ppt';
+    if (['mp4', 'webm', 'mov', 'avi', 'mkv'].includes(ext)) return 'vid';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return 'img';
+    if (['zip', 'rar'].includes(ext)) return 'zip';
     return 'other';
 }
 
@@ -750,3 +859,12 @@ function formatSize(bytes) {
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
+
+window.fetchCoursesAndRender = fetchCoursesAndRender;
+window.resetCourseFilters = resetCourseFilters;
+window.openAddModal = openAddModal;
+window.openEditModal = openEditModal;
+window.deleteCourse = deleteCourse;
+window.openDrawer = openDrawer;
+window.removePendingFile = removePendingFile;
+window.removeDrawerFile = removeDrawerFile;
