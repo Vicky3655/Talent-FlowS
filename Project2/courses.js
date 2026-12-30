@@ -1,7 +1,8 @@
+
 /* ============================================================
    TALENT FLOW  |  courses.js
    ------------------------------------------------------------
-   Student Course Catalog logic.
+   Student Course Catalog + In-App PDF/Video/Document Viewer.
    ============================================================ */
 
 function waitForTalentFlowAuth(timeoutMs = 8000) {
@@ -27,6 +28,48 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(url) {
+    if (!url || url === '#') return '';
+    try {
+        const parsed = new URL(url);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
+function getFileExtension(name, url) {
+    const fromName = String(name || '').split('?')[0].split('.').pop().toLowerCase();
+    if (fromName && fromName.length <= 6 && fromName !== String(name || '').toLowerCase()) return fromName;
+    const fromUrl = String(url || '').split('?')[0].split('.').pop().toLowerCase();
+    return fromUrl && fromUrl.length <= 6 ? fromUrl : '';
+}
+
+function classifyMaterial(file) {
+    const ext = getFileExtension(file.name, file.url);
+    const t = String(file.type || '').toLowerCase();
+    if (ext === 'pdf' || t === 'pdf') return 'pdf';
+    if (['mp4', 'webm', 'mov', 'ogg', 'm4v', 'mkv'].includes(ext) || t === 'vid') return 'vid';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext) || t === 'img') return 'img';
+    if (['txt', 'csv', 'md', 'json'].includes(ext)) return 'text';
+    if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext) || ['doc', 'ppt'].includes(t)) return 'office';
+    return 'other';
+}
+
+function buildDownloadUrl(fileUrl, fileName) {
+    const safe = safeHttpUrl(fileUrl);
+    if (!safe) return '';
+    try {
+        const u = new URL(safe);
+        if (u.pathname.includes('/storage/v1/object/public/')) {
+            u.searchParams.set('download', fileName || '');
+        }
+        return u.href;
+    } catch {
+        return safe;
+    }
 }
 
 /* ── STATE ── */
@@ -112,34 +155,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 function setupNavPopups() {
     const avatarBtn = document.getElementById('avatarBtn');
     const profilePopup = document.getElementById('profilePopup');
-    const notifBtn = document.getElementById('notifBtn');
-    const notifPanel = document.getElementById('notifPanel');
 
     avatarBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
         profilePopup?.classList.toggle('open');
-        notifPanel?.classList.remove('open');
-    });
-
-    notifBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        notifPanel?.classList.toggle('open');
-        profilePopup?.classList.remove('open');
     });
 
     document.addEventListener('click', () => {
         profilePopup?.classList.remove('open');
-        notifPanel?.classList.remove('open');
-    });
-
-    document.getElementById('clearNotifs')?.addEventListener('click', () => {
-        const notifList = document.getElementById('notifList');
-        const badge = document.getElementById('notifBadge');
-        if (notifList) notifList.innerHTML = '<p class="np-empty">No notifications yet</p>';
-        if (badge) {
-            badge.textContent = '0';
-            badge.setAttribute('data-count', '0');
-        }
     });
 }
 
@@ -253,6 +276,7 @@ function render() {
         const enrolled = myEnrollments.has(c.id);
         const avatar = c.instructorAvatar || fallbackAvatar(c.instructorName);
         const thumbUrl = c.thumb || 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&q=80';
+        const matCount = (c.materials || []).length;
 
         return `
         <div class="course-card" style="animation-delay:${i * 40}ms">
@@ -267,7 +291,7 @@ function render() {
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/>
                     </svg>
-                    <span>${c.lessons || 0} lesson${c.lessons !== 1 ? 's' : ''}</span>
+                    <span>${c.lessons || 0} lesson${c.lessons !== 1 ? 's' : ''}${matCount ? ` · ${matCount} file${matCount !== 1 ? 's' : ''}` : ''}</span>
                 </div>
 
                 <div class="course-instructor" data-instructor-id="${escapeHtml(c.instructorId || '')}" data-course-id="${escapeHtml(c.id)}" title="View instructor profile" role="button" tabindex="0">
@@ -292,10 +316,8 @@ function render() {
 
     grid.querySelectorAll('.course-btn').forEach(btn => {
         const courseId = btn.dataset.id;
-        const isEnrolled = myEnrollments.has(courseId);
-
         btn.addEventListener('click', () => {
-            if (isEnrolled) {
+            if (myEnrollments.has(courseId)) {
                 openCourseMaterialsModal(courseId);
             } else {
                 enroll(courseId, btn);
@@ -386,37 +408,103 @@ async function enroll(courseId, btn) {
 
 /* ── DOWNLOAD FILE HANDLER ── */
 window.downloadCourseFile = function(fileName, fileUrl) {
-    showToast(`Downloading "${fileName}"...`, 'info');
-
-    if (fileUrl && fileUrl !== '#' && !fileUrl.startsWith('javascript:')) {
-        const a = document.createElement('a');
-        a.href = fileUrl;
-        a.download = fileName;
-        a.target = '_blank';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-    } else {
-        const sampleText = `TALENT FLOW COURSE MATERIAL\n` +
-                           `============================\n` +
-                           `Document: ${fileName}\n` +
-                           `Downloaded by Student\n` +
-                           `Date: ${new Date().toLocaleDateString()}\n\n` +
-                           `Welcome to your course materials on Talent Flow.`;
-
-        const blob = new Blob([sampleText], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-
-        const downloadLink = document.createElement('a');
-        downloadLink.href = url;
-        downloadLink.download = fileName.includes('.') ? fileName : `${fileName}.txt`;
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        downloadLink.remove();
-
-        setTimeout(() => URL.revokeObjectURL(url), 8000);
+    const dlUrl = buildDownloadUrl(fileUrl, fileName);
+    if (!dlUrl) {
+        showToast(`"${fileName}" does not have a downloadable file attached yet.`, 'warning');
+        return;
     }
+
+    showToast(`Downloading "${fileName}"...`, 'info');
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = fileName || 'download';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 };
+
+/* ── IN-APP PDF READER / VIDEO PLAYER / DOCUMENT VIEWER ── */
+function openInAppViewer(file) {
+    const modal = document.getElementById('mediaViewerModal');
+    const stage = document.getElementById('viewerStage');
+    const badge = document.getElementById('viewerTypeBadge');
+    const titleEl = document.getElementById('viewerFileName');
+    const metaEl = document.getElementById('viewerFileMeta');
+    const dlBtn = document.getElementById('viewerDownloadBtn');
+    const newTabBtn = document.getElementById('viewerNewTabBtn');
+
+    const safeUrl = safeHttpUrl(file.url);
+    if (!safeUrl) {
+        showToast(`"${file.name}" was uploaded without a file URL. Ask your instructor to re-upload it.`, 'warning');
+        return;
+    }
+
+    const kind = classifyMaterial(file);
+    const ext = getFileExtension(file.name, safeUrl);
+
+    badge.textContent = ext ? ext.toUpperCase() : kind.toUpperCase();
+    titleEl.textContent = file.name || 'Course material';
+    metaEl.textContent = [file.type ? String(file.type).toUpperCase() : '', file.size || ''].filter(Boolean).join(' · ');
+
+    dlBtn.onclick = () => window.downloadCourseFile(file.name, safeUrl);
+    newTabBtn.href = safeUrl;
+
+    stage.innerHTML = '';
+
+    if (kind === 'pdf') {
+        stage.innerHTML = `<iframe class="tv-pdf-frame" src="${escapeHtml(safeUrl)}#toolbar=1&navpanes=0" title="${escapeHtml(file.name)}"></iframe>`;
+    } else if (kind === 'vid') {
+        stage.innerHTML = `
+            <video class="tv-video-player" controls autoplay playsinline preload="metadata">
+                <source src="${escapeHtml(safeUrl)}"${file.mimeType ? ` type="${escapeHtml(file.mimeType)}"` : ''}>
+                Your browser cannot play this video inline. Use the Download button above.
+            </video>`;
+    } else if (kind === 'img') {
+        stage.innerHTML = `<img class="tv-img-viewer" src="${escapeHtml(safeUrl)}" alt="${escapeHtml(file.name)}">`;
+    } else if (kind === 'office') {
+        const gviewUrl = `https://docs.google.com/gview?url=${encodeURIComponent(safeUrl)}&embedded=true`;
+        stage.innerHTML = `<iframe class="tv-pdf-frame" src="${escapeHtml(gviewUrl)}" title="${escapeHtml(file.name)}"></iframe>`;
+    } else if (kind === 'text') {
+        stage.innerHTML = `<div class="tv-fallback"><p>Loading preview...</p></div>`;
+        fetch(safeUrl)
+            .then(r => { if (!r.ok) throw new Error('Load failed'); return r.text(); })
+            .then(txt => {
+                const pre = document.createElement('pre');
+                pre.className = 'tv-text-viewer';
+                pre.textContent = txt.slice(0, 200000);
+                stage.innerHTML = '';
+                stage.appendChild(pre);
+            })
+            .catch(() => {
+                stage.innerHTML = `
+                    <div class="tv-fallback">
+                        <h3>Preview unavailable</h3>
+                        <p>Click Download above to open "${escapeHtml(file.name)}" on your device.</p>
+                    </div>`;
+            });
+    } else {
+        stage.innerHTML = `
+            <div class="tv-fallback">
+                <h3>${escapeHtml(file.name)}</h3>
+                <p>This file format cannot be previewed inside the browser. Click Download above to save and open it.</p>
+            </div>`;
+    }
+
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeInAppViewer() {
+    const modal = document.getElementById('mediaViewerModal');
+    const stage = document.getElementById('viewerStage');
+    if (stage) stage.innerHTML = ''; // stops video playback / frees iframe cleanly
+    modal?.classList.remove('open');
+    if (!document.getElementById('materialsModal')?.classList.contains('open')) {
+        document.body.style.overflow = '';
+    }
+}
 
 /* ── INSTRUCTOR FILES & MATERIALS MODAL ── */
 function openCourseMaterialsModal(courseId) {
@@ -426,42 +514,52 @@ function openCourseMaterialsModal(courseId) {
     document.getElementById('modalCourseTitle').textContent = course.title;
     document.getElementById('modalCourseInstructor').textContent = `Taught by ${course.instructorName || 'Instructor'}`;
     document.getElementById('modalInstructorNotes').textContent =
-        course.instructorNotes || course.desc || 'Welcome to the course. Below you will find all downloadable files, syllabus slides, and reference links provided for your study.';
+        course.instructorNotes || course.desc || 'Welcome to the course. Open PDFs and videos directly in Talent Flow or download files below.';
 
     const filesContainer = document.getElementById('modalFilesList');
-    const files = course.files || course.materials || [
-        { name: `${course.title} Syllabus.pdf`, type: 'PDF Document', size: '2.4 MB', url: '#' },
-        { name: 'Lecture Slides and Resources.pdf', type: 'PDF Document', size: '4.1 MB', url: '#' },
-        { name: 'Starter Code and Examples.zip', type: 'Zip Archive', size: '8.7 MB', url: '#' }
-    ];
+    const files = (Array.isArray(course.materials) && course.materials.length)
+        ? course.materials
+        : (Array.isArray(course.files) ? course.files : []);
 
-    filesContainer.innerHTML = files.map(file => {
-        const fName = escapeHtml(file.name);
-        const fUrl = escapeHtml(file.url || '#');
-        const fType = escapeHtml(file.type || 'Resource file');
-        const fSize = escapeHtml(file.size || 'Download');
+    if (!files.length) {
+        filesContainer.innerHTML = `<div class="resources-empty">No course files have been uploaded by the instructor yet.</div>`;
+    } else {
+        filesContainer.innerHTML = files.map((file, idx) => {
+            const fName = escapeHtml(file.name);
+            const fType = escapeHtml((file.type || 'Resource').toUpperCase());
+            const fSize = escapeHtml(file.size || 'File');
+            const kind = classifyMaterial(file);
+            const canPreview = Boolean(safeHttpUrl(file.url)) && ['pdf', 'vid', 'img', 'office', 'text'].includes(kind);
+            const openLabel = kind === 'vid' ? 'Watch' : kind === 'pdf' ? 'Read PDF' : 'Open';
 
-        return `
-        <div class="resource-item">
-            <div class="resource-left">
-                <div class="resource-icon">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                        <path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v5.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
-                    </svg>
+            return `
+            <div class="resource-item">
+                <div class="resource-left">
+                    <div class="resource-icon">
+                        ${kind === 'vid'
+                            ? `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>`
+                            : `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v5.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>`}
+                    </div>
+                    <div style="min-width:0">
+                        <p class="resource-title">${fName}</p>
+                        <p class="resource-sub">${fType} · ${fSize}</p>
+                    </div>
                 </div>
-                <div style="min-width:0">
-                    <p class="resource-title">${fName}</p>
-                    <p class="resource-sub">${fType} · ${fSize}</p>
+                <div class="resource-actions">
+                    ${canPreview ? `
+                    <button type="button" class="btn-open-viewer" data-file-idx="${idx}" data-course-id="${escapeHtml(courseId)}">
+                        ${openLabel}
+                    </button>` : ''}
+                    <button type="button" class="btn-open-file" data-file-name="${fName}" data-file-url="${escapeHtml(file.url || '')}">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M12 12.75l-4.5-4.5m4.5 4.5 4.5-4.5M12 12.75V3"/>
+                        </svg>
+                        Download
+                    </button>
                 </div>
-            </div>
-            <button type="button" class="btn-open-file" data-file-name="${fName}" data-file-url="${fUrl}">
-                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                    <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M12 12.75l-4.5-4.5m4.5 4.5 4.5-4.5M12 12.75V3"/>
-                </svg>
-                Download
-            </button>
-        </div>`;
-    }).join('');
+            </div>`;
+        }).join('');
+    }
 
     document.getElementById('materialsModal').classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -474,7 +572,9 @@ function openCourseMaterialsModal(courseId) {
 
 function closeCourseMaterialsModal() {
     document.getElementById('materialsModal').classList.remove('open');
-    document.body.style.overflow = '';
+    if (!document.getElementById('mediaViewerModal')?.classList.contains('open')) {
+        document.body.style.overflow = '';
+    }
 }
 
 /* ── PUBLIC INSTRUCTOR PROFILE MODAL ── */
@@ -587,9 +687,24 @@ function highlightCourseCard(courseId) {
 /* ── MODAL EVENT LISTENERS ── */
 function setupModalListeners() {
     document.getElementById('modalFilesList')?.addEventListener('click', (e) => {
-        const btn = e.target.closest('.btn-open-file');
-        if (!btn) return;
-        window.downloadCourseFile(btn.dataset.fileName, btn.dataset.fileUrl);
+        const viewerBtn = e.target.closest('.btn-open-viewer');
+        if (viewerBtn) {
+            const course = allCourses.find(c => c.id === viewerBtn.dataset.courseId);
+            const files = (course && (course.materials?.length ? course.materials : course.files)) || [];
+            const file = files[Number(viewerBtn.dataset.fileIdx)];
+            if (file) openInAppViewer(file);
+            return;
+        }
+
+        const dlBtn = e.target.closest('.btn-open-file');
+        if (dlBtn) {
+            window.downloadCourseFile(dlBtn.dataset.fileName, dlBtn.dataset.fileUrl);
+        }
+    });
+
+    document.getElementById('viewerCloseBtn')?.addEventListener('click', closeInAppViewer);
+    document.getElementById('mediaViewerModal')?.addEventListener('click', (e) => {
+        if (e.target === document.getElementById('mediaViewerModal')) closeInAppViewer();
     });
 
     document.getElementById('materialsModalClose')?.addEventListener('click', closeCourseMaterialsModal);
@@ -606,6 +721,10 @@ function setupModalListeners() {
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            if (document.getElementById('mediaViewerModal')?.classList.contains('open')) {
+                closeInAppViewer();
+                return;
+            }
             closeCourseMaterialsModal();
             closeInstructorProfileModal();
         }
