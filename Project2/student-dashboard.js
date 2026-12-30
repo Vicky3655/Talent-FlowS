@@ -136,42 +136,114 @@ function isMeetingActive(n) {
     return Date.now() <= end;
 }
 
+function formatCountdown(iso) {
+    if (!iso) return 'Scheduled';
+    const diffMs = new Date(iso).getTime() - Date.now();
+    const mins = Math.round(diffMs / 60000);
+    if (mins <= 0 && mins > -90) return 'Live / Starting';
+    if (mins < 60) return `In ${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `In ${hrs}h ${mins % 60}m`;
+    const days = Math.round(hrs / 24);
+    return days === 1 ? 'Tomorrow' : `In ${days} days`;
+}
+
 function renderMeetAlertTab(notifications) {
-    const tab    = document.getElementById('meetAlertTab');
-    const title  = document.getElementById('meetTabTitle');
-    const meta   = document.getElementById('meetTabMeta');
-    const join   = document.getElementById('meetTabJoin');
-    const redDot = document.getElementById('meetRedDot');
-    if (!tab) return;
+    const tab     = document.getElementById('meetAlertTab');
+    const title   = document.getElementById('meetTabTitle');
+    const meta    = document.getElementById('meetTabMeta');
+    const join    = document.getElementById('meetTabJoin');
+    const waiting = document.getElementById('meetTabWaiting');
+    const redDot  = document.getElementById('meetRedDot');
+
+    const schedList  = document.getElementById('meetScheduleList');
+    const schedBadge = document.getElementById('meetScheduleCount');
 
     const prefs = window.TalentFlowStudentNotifications?.getNotificationPrefs?.();
     if (prefs && prefs.meetings === false) {
-        tab.style.display = 'none';
+        if (tab) tab.style.display = 'none';
+        if (schedBadge) schedBadge.textContent = '0';
+        if (schedList) schedList.innerHTML = '<div class="empty-state"><p class="empty-title">Meeting alerts turned off</p><p>Enable live meeting alerts in Settings to see sessions here.</p></div>';
         return;
     }
 
     const upcoming = (notifications || [])
-        .filter(n => n.type === 'meeting_scheduled' && isValidMeetingUrl(n.meetLink) && isMeetingActive(n))
+        .filter(n => n.type === 'meeting_scheduled' && isMeetingActive(n))
         .sort((a, b) => new Date(a.scheduledAt || a.createdAt) - new Date(b.scheduledAt || b.createdAt));
 
+    // 1. Update Right-Column Scheduled Google Meets Card
+    if (schedBadge) schedBadge.textContent = String(upcoming.length);
+    if (schedList) {
+        if (!upcoming.length) {
+            schedList.innerHTML = `
+                <div class="empty-state">
+                    <p class="empty-title">No scheduled meetings</p>
+                    <p>When your instructor schedules a Google Meet, it will appear here before it starts.</p>
+                </div>`;
+        } else {
+            schedList.innerHTML = upcoming.map(n => {
+                const hasLink = isValidMeetingUrl(n.meetLink);
+                const isZoom  = /zoom\.us/i.test(n.meetLink);
+                const when    = n.scheduledAt
+                    ? new Date(n.scheduledAt).toLocaleString(undefined, {
+                        weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+                    })
+                    : 'Scheduled';
+                const countdown = formatCountdown(n.scheduledAt);
+                const isLive    = countdown.startsWith('Live');
+
+                return `
+                <div class="ms-item${!n.read ? ' is-unread' : ''}">
+                    <div class="ms-top">
+                        <p class="ms-title">${escapeHtml(n.meetingTitle || n.message || 'Google Meet session')}</p>
+                        <span class="ms-countdown${isLive ? ' live' : ''}">${escapeHtml(countdown)}</span>
+                    </div>
+                    <p class="ms-meta">${escapeHtml(n.courseTitle ? `${n.courseTitle} · ` : '')}${escapeHtml(when)}${n.durationMinutes ? ` · ${n.durationMinutes} min` : ''}</p>
+                    ${n.meetingAgenda ? `<p class="ms-agenda">${escapeHtml(n.meetingAgenda)}</p>` : ''}
+                    <div class="ms-footer">
+                        <span class="ms-meta">Host: ${escapeHtml(n.instructorName || 'Instructor')}</span>
+                        ${hasLink
+                            ? `<a class="ms-join" href="${escapeHtml(n.meetLink)}" target="_blank" rel="noopener noreferrer">${isZoom ? 'Join Zoom' : 'Join Meet'}</a>`
+                            : `<span class="ms-pending">Waiting for host link</span>`}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+    }
+
+    // 2. Update Top Blue Google Meet Notification Banner with Red Dot
+    if (!tab) return;
     if (!upcoming.length) {
         tab.style.display = 'none';
         return;
     }
 
     const next = upcoming[0];
+    const hasLink = isValidMeetingUrl(next.meetLink);
     const isZoom = /zoom\.us/i.test(next.meetLink);
     const when = next.scheduledAt
         ? new Date(next.scheduledAt).toLocaleString(undefined, {
             weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
         })
         : 'Starting soon';
-    const extra = upcoming.length > 1 ? ` · +${upcoming.length - 1} more scheduled` : '';
+    const countdown = formatCountdown(next.scheduledAt);
+    const extra = upcoming.length > 1 ? ` · +${upcoming.length - 1} more` : '';
 
-    title.textContent = next.message || `Live session · ${next.courseTitle || 'Course'}`;
-    meta.textContent  = `${when}${next.durationMinutes ? ` · ${next.durationMinutes} min` : ''}${extra}`;
-    join.href         = next.meetLink;
-    join.textContent  = isZoom ? 'Join Zoom' : 'Join Google Meet';
+    title.textContent = next.meetingTitle || next.message || `Live session · ${next.courseTitle || 'Course'}`;
+    meta.textContent  = `${next.courseTitle ? `${next.courseTitle} · ` : ''}${when}${next.durationMinutes ? ` · ${next.durationMinutes} min` : ''} · ${countdown}${extra}`;
+
+    if (hasLink) {
+        join.href = next.meetLink;
+        join.textContent = isZoom ? 'Join Zoom' : 'Join Google Meet';
+        join.hidden = false;
+        if (waiting) waiting.hidden = true;
+    } else {
+        join.hidden = true;
+        if (waiting) {
+            waiting.textContent = 'Scheduled · Waiting for host link';
+            waiting.hidden = false;
+        }
+    }
 
     if (redDot) {
         redDot.classList.toggle('is-read', Boolean(next.read));
@@ -187,15 +259,6 @@ function renderMeetAlertTab(notifications) {
     tab.style.display = 'flex';
 }
 
-async function refreshMeetAlertTab() {
-    if (!window.TalentFlowStudentNotifications || !currentStudentId) return;
-    try {
-        const list = await window.TalentFlowStudentNotifications.getMyNotifications(currentStudentId, 20);
-        renderMeetAlertTab(list);
-    } catch (err) {
-        console.error('Could not load scheduled meetings:', err);
-    }
-}
 
 // ── LOAD REAL DATA ────────────────────────
 
