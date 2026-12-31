@@ -1,3 +1,5 @@
+/* --- START OF FILE mobile-nav.js --- */
+
 /* ═══════════════════════════════════════════════════════
    TALENT FLOW — Shared Mobile Navigation Controller
    mobile-nav.js  ·  Loaded across all app pages
@@ -27,19 +29,54 @@
         var closeTimer = null;
         var touchStartX = 0;
         var touchStartY = 0;
+        var links = Array.prototype.slice.call(sidebar.querySelectorAll('.sidebar-link'));
 
+        /* B7: Step each link 60ms in reading order, capping total sequence at 400ms */
+        function applyLinkStaggerDelays() {
+            var count = links.length;
+            if (!count) return;
+
+            var maxSequenceMs = 400;
+            var stepMs = 60;
+            var lastIndex = count - 1;
+            var naturalTotal = lastIndex * stepMs;
+
+            links.forEach(function (link, index) {
+                var delay = naturalTotal <= maxSequenceMs
+                    ? index * stepMs
+                    : Math.round((index / lastIndex) * maxSequenceMs);
+                link.style.setProperty('--sb-item-delay', delay + 'ms');
+            });
+        }
+
+        /* B9: Ensure current navigation item is programmatically indicated */
+        function syncCurrentNavIndicator() {
+            links.forEach(function (link) {
+                if (link.classList.contains('active') && !link.hasAttribute('aria-current')) {
+                    link.setAttribute('aria-current', 'page');
+                }
+            });
+        }
+
+        /* B1 & B10: Approved font fallback (Manrope / Geist) & meaningful alt text */
         function ensureFooterAvatarFallback() {
             var avatar = sidebar.querySelector('.sb-footer-avatar');
             if (!avatar) return;
+
+            var nameEl = sidebar.querySelector('.sb-footer-name');
+            var label = (nameEl && nameEl.textContent ? nameEl.textContent.trim() : 'User') || 'User';
+
+            if (!avatar.getAttribute('alt') || avatar.getAttribute('alt').trim() === '') {
+                avatar.setAttribute('alt', label + ' profile avatar');
+            }
+
             var currentSrc = avatar.getAttribute('src');
             if (!currentSrc || currentSrc.trim() === '') {
-                var nameEl = sidebar.querySelector('.sb-footer-name');
-                var label = (nameEl && nameEl.textContent ? nameEl.textContent.trim() : 'I') || 'I';
                 var initial = label.charAt(0).toUpperCase();
                 var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
                     + '<rect width="80" height="80" rx="40" fill="#2563EB"/>'
                     + '<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" '
-                    + 'font-family="Plus Jakarta Sans, sans-serif" font-size="34" fill="#FFFFFF" font-weight="700">'
+                    + 'font-family="Manrope, Geist, sans-serif" font-size="32" fill="#FFFFFF" font-weight="600">'
                     + initial + '</text></svg>';
                 avatar.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
             }
@@ -60,6 +97,9 @@
                 closeTimer = null;
             }
             ensureFooterAvatarFallback();
+            applyLinkStaggerDelays();
+            syncCurrentNavIndicator();
+
             hamburger.classList.add('open');
             hamburger.setAttribute('aria-expanded', 'true');
             hamburger.setAttribute('aria-label', 'Close navigation menu');
@@ -71,6 +111,14 @@
                 overlay.style.display = 'block';
                 void overlay.offsetHeight;
                 overlay.classList.add('nav-overlay-visible');
+            }
+
+            if (closeBtn) {
+                setTimeout(function () {
+                    if (sidebar.classList.contains('mobile-open')) {
+                        closeBtn.focus();
+                    }
+                }, 80);
             }
         }
 
@@ -90,7 +138,7 @@
                         overlay.style.display = 'none';
                     }
                     closeTimer = null;
-                }, 320);
+                }, 500);
             }
 
             if (restoreFocus) {
@@ -110,7 +158,7 @@
         if (overlay) {
             overlay.addEventListener('click', function (e) {
                 e.stopPropagation();
-                closeNav(false);
+                closeNav(true);
             });
         }
 
@@ -121,7 +169,7 @@
             });
         }
 
-        /* Swipe-left to dismiss drawer on Android/touch screens */
+        /* Swipe-left to dismiss drawer on touch screens */
         sidebar.addEventListener('touchstart', function (e) {
             if (!sidebar.classList.contains('mobile-open') || !e.touches || e.touches.length !== 1) return;
             touchStartX = e.touches[0].clientX;
@@ -151,7 +199,7 @@
             }
         });
 
-        sidebar.querySelectorAll('.sidebar-link').forEach(function (link) {
+        links.forEach(function (link) {
             link.addEventListener('click', function () {
                 setTimeout(function () { closeNav(false); }, 80);
             });
@@ -160,6 +208,8 @@
         hamburger.setAttribute('aria-expanded', 'false');
         hamburger.setAttribute('aria-label', 'Open navigation menu');
         hamburger.setAttribute('aria-controls', 'sidebar');
+        applyLinkStaggerDelays();
+        syncCurrentNavIndicator();
         ensureFooterAvatarFallback();
         syncAriaHidden();
     }
