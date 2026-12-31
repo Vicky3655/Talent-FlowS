@@ -1,3 +1,4 @@
+
 /* ============================================================
    TALENT FLOW — Courses (Light Theme Design System)
    courses.css
@@ -241,10 +242,10 @@ nav::after {
 }
 
 .nav-icon-btn {
-    background: var(--surface-primary);
-    border: 1px solid var(--border-primary);
+    background: transparent;
+    border: none;
     cursor: pointer;
-    color: var(--icon-default);
+    color: #000000;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -252,21 +253,23 @@ nav::after {
     width: 40px;
     height: 40px;
     border-radius: var(--radius-8);
-    transition: background 300ms var(--ease-smooth), border-color 300ms var(--ease-smooth);
+    transition: transform 300ms var(--ease-smooth), color 300ms var(--ease-smooth);
 }
 
 .nav-icon-btn:hover {
-    background: var(--surface-secondary);
-    border-color: var(--border-secondary);
+    background: transparent;
+    color: #000000;
+    transform: scale(1.08);
 }
 
 .nav-icon-btn:active {
-    background: var(--action-secondary-click);
+    background: transparent;
+    transform: scale(0.95);
 }
 
 .nav-icon-btn svg {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
 }
 
 .avatar img {
@@ -281,8 +284,8 @@ nav::after {
 /* ── NOTIFICATION BADGE ── */
 .notif-badge {
     position: absolute;
-    top: -4px;
-    right: -4px;
+    top: 2px;
+    right: 2px;
     background: var(--surface-error);
     color: var(--text-inverted);
     font-size: 12px;
@@ -1546,7 +1549,7 @@ nav::after {
     }
     .logo span { font-size: 16px; line-height: 24px; }
     .nav-right { gap: var(--spacing-100) !important; }
-    .nav-icon-btn { width: 44px; height: 44px; }
+    .nav-icon-btn { width: 40px; height: 40px; }
     .nav-role { display: none !important; }
     .avatar img { width: 36px; height: 36px; }
     .hamburger-btn { display: flex !important; }
@@ -1563,11 +1566,11 @@ nav::after {
         align-items: stretch !important;
         padding-top: 0 !important;
         gap: var(--spacing-50) !important;
+        transform: translateX(-100%) !important;
+        transition: transform 500ms var(--ease-smooth), visibility 0s linear 500ms !important;
         overflow-y: auto !important;
         visibility: hidden;
         pointer-events: none;
-        transform: translateX(-100%) !important;
-        transition: transform 500ms var(--ease-smooth), visibility 0s linear 500ms !important;
         z-index: 250 !important;
     }
 
