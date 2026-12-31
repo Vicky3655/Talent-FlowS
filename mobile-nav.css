@@ -39,9 +39,12 @@
 /* ─── DEFAULTS (hidden on desktop) ──────────────────── */
 .sb-label,
 .sidebar-header,
-.sb-section,
-.sb-footer {
+.sb-section {
     display: none;
+}
+
+.sb-footer {
+    display: none !important;
 }
 
 /* ─── HAMBURGER BUTTON ───────────────────────────────── */
@@ -88,9 +91,10 @@
     outline-offset: 2px;
 }
 
-/* ─── THREE BARS ─────────────────────────────────────── */
+/* ─── THREE BARS (Equal & centered) ──────────────────── */
 .hb-bar {
     display: block;
+    width: var(--spacing-300, 24px);
     height: var(--spacing-25, 2px);
     background: var(--icon-default, #334155);
     border-radius: var(--radius-2, 2px);
@@ -100,16 +104,8 @@
         opacity 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.hb-top {
-    width: var(--spacing-300, 24px);
-}
-
-.hb-mid {
-    width: var(--spacing-200, 16px);
-    align-self: flex-end;
-    transform-origin: right center;
-}
-
+.hb-top,
+.hb-mid,
 .hb-bot {
     width: var(--spacing-300, 24px);
 }
@@ -175,7 +171,7 @@
         border: none !important;
         border-radius: 0 24px 24px 0 !important;
         padding-top: env(safe-area-inset-top, 0px) !important;
-        padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+        padding-bottom: calc(var(--spacing-200, 16px) + env(safe-area-inset-bottom, 0px)) !important;
         gap: var(--spacing-50, 4px) !important;
         align-items: stretch !important;
         justify-content: flex-start !important;
@@ -430,74 +426,6 @@
         border-color: var(--surface-primary, #FFFFFF) !important;
     }
 
-    /* ── Sidebar footer (mini profile, 1px divider above) ── */
-    .sb-footer {
-        display: flex !important;
-        align-items: center;
-        gap: var(--spacing-100, 12px);
-        padding: var(--spacing-100, 12px) var(--spacing-200, 16px);
-        margin-top: auto;
-        position: relative;
-        flex-shrink: 0;
-        background: rgba(248, 250, 252, 0.85);
-        border-bottom-right-radius: 24px;
-    }
-
-    .sb-footer::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        top: 0;
-        height: 1px;
-        background: var(--border-primary, #E2E8F0);
-    }
-
-    .sb-footer-avatar {
-        width: var(--spacing-500, 40px);
-        height: var(--spacing-500, 40px);
-        border-radius: var(--radius-full, 9999px);
-        object-fit: cover;
-        border: 2px solid var(--core-primary-200, #BFDBFE);
-        background-color: var(--surface-info-subtle, #EFF6FF);
-        flex-shrink: 0;
-    }
-
-    .sb-footer-info {
-        flex: 1;
-        min-width: 0;
-    }
-
-    /* Body 4 (14px / 20px, Semibold 600) */
-    .sb-footer-name {
-        font-size: 14px;
-        line-height: 20px;
-        font-weight: 600;
-        color: var(--text-primary, #0F172A);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        text-wrap: pretty;
-    }
-
-    /* Caption 3 (12px / 16px, Semibold 600) */
-    .sb-footer-role {
-        display: inline-block;
-        max-width: 100%;
-        font-size: 12px;
-        line-height: 16px;
-        font-weight: 600;
-        color: var(--text-info, #1D4ED8);
-        background: var(--surface-info-subtle, #EFF6FF);
-        border: 1px solid var(--core-primary-100, #DBEAFE);
-        border-radius: var(--radius-full, 9999px);
-        padding: var(--spacing-25, 2px) var(--spacing-75, 8px);
-        margin-top: var(--spacing-50, 4px);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
     /* ── Content no left margin ── */
     .content {
         margin-left: 0 !important;
@@ -538,10 +466,6 @@
     .sidebar-link {
         min-height: var(--spacing-500, 40px) !important;
         padding: var(--spacing-75, 8px) var(--spacing-100, 12px) !important;
-    }
-
-    .sb-footer {
-        padding: var(--spacing-75, 8px) var(--spacing-200, 16px);
     }
 }
 
