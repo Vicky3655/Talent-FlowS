@@ -1,3 +1,4 @@
+
 /* ─── STATE ─── */
 let STUDENTS = [];
 let COURSES = [];
@@ -236,7 +237,7 @@ function formatDateShort(iso) {
 function actionButtonsHtml(studentKey) {
     const safeKey = escapeHtml(studentKey);
     return `
-        <button class="action-btn" data-action="view" data-student="${safeKey}" title="View profile" aria-label="View profile">
+        <button class="action-btn" data-action="view" data-student="${safeKey}" title="See profile" aria-label="See profile">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
                 <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
@@ -262,9 +263,10 @@ function rowHtml(s, delay, idx) {
     const courseNames = (s.courseTitles || []).join(', ');
     const statusLabel = s.status === 'at-risk' ? 'At risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
     const key = getStudentKey(s, idx);
+    const safeKey = escapeHtml(key);
     return `
     <div class="student-row" style="animation-delay:${delay}ms">
-        <div class="sr-student">
+        <div class="sr-student is-clickable" data-action="view" data-student="${safeKey}" role="button" tabindex="0" aria-label="See profile for ${escapeHtml(s.name)}" title="Click to see profile">
             ${avatarHtml(s)}
             <div>
                 <div class="sr-name">${escapeHtml(s.name)}</div>
@@ -290,9 +292,10 @@ function rowHtml(s, delay, idx) {
 function cardHtml(s, idx) {
     const statusLabel = s.status === 'at-risk' ? 'At risk' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
     const key = getStudentKey(s, idx);
+    const safeKey = escapeHtml(key);
     return `
     <div class="student-card">
-        <div class="sc-top">
+        <div class="sc-top is-clickable" data-action="view" data-student="${safeKey}" role="button" tabindex="0" aria-label="See profile for ${escapeHtml(s.name)}" title="Click to see profile">
             ${avatarHtml(s, 44)}
             <div class="sc-info">
                 <div class="sc-name">${escapeHtml(s.name)}</div>
@@ -473,6 +476,7 @@ viewGridBtn.addEventListener('click', () => {
     viewTableBtn.classList.remove('active');
     render();
 });
+
 /* ─── GOOGLE MEET SCHEDULER & PROFILE ACTIONS ────────────── */
 let SCHEDULED_MEETS = [];
 
@@ -497,6 +501,22 @@ const attachInputEl     = document.getElementById('attachLinkInput');
 
 const profileOverlay    = document.getElementById('profileOverlay');
 const profileBody       = document.getElementById('profileBody');
+
+const messageOverlay    = document.getElementById('messageOverlay');
+const dmForm            = document.getElementById('dmForm');
+const dmRecipientCard   = document.getElementById('dmRecipientCard');
+const dmEmailField      = document.getElementById('dmEmailField');
+const dmEmailInput      = document.getElementById('dmEmailInput');
+const dmSubjectInput    = document.getElementById('dmSubject');
+const dmBodyInput       = document.getElementById('dmBody');
+const dmErrorMsg        = document.getElementById('dmErrorMsg');
+const dmMailtoLink      = document.getElementById('dmMailtoLink');
+const dmSubmitBtn       = document.getElementById('dmSubmitBtn');
+const dmSubmitText      = document.getElementById('dmSubmitText');
+const dmSeeProfileBtn   = document.getElementById('dmSeeProfileBtn');
+
+let activeProfileStudent = null;
+let activeMessageStudent = null;
 
 function toGoogleCalendarUtc(dateObj) {
     return dateObj.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -767,12 +787,267 @@ meetForm.addEventListener('submit', async e => {
     }
 });
 
+/* ─── STUDENT PROFILE MODAL ─────────────────────────────── */
+function openProfileModal(student) {
+    if (!student || !profileOverlay || !profileBody) return;
+    activeProfileStudent = student;
+
+    const statusLabel = student.status === 'at-risk'
+        ? 'At risk'
+        : (student.status || 'active').charAt(0).toUpperCase() + (student.status || 'active').slice(1);
+    const gradeVal = (student.grade !== null && student.grade !== undefined) ? `${student.grade}%` : '—';
+    const courseTags = (student.courseTitles || []).length
+        ? student.courseTitles.map(title => `<span class="profile-course-tag">${escapeHtml(title)}</span>`).join('')
+        : `<span class="field-hint">Not enrolled in any courses yet.</span>`;
+
+    profileBody.innerHTML = `
+        <div class="profile-top">
+            ${avatarHtml(student, 56)}
+            <div class="profile-top-info">
+                <div class="profile-name">${escapeHtml(student.name)}</div>
+                <div class="profile-meta">${escapeHtml(student.email || 'Email not provided')}</div>
+            </div>
+            <span class="status-pill ${escapeHtml(student.status || 'active')}">${escapeHtml(statusLabel)}</span>
+        </div>
+
+        <div class="profile-stats">
+            <div class="profile-stat-box">
+                <div class="profile-stat-val" style="color:${gradeColor(student.grade || 0)}">${gradeVal}</div>
+                <div class="profile-stat-lbl">Average grade</div>
+            </div>
+            <div class="profile-stat-box">
+                <div class="profile-stat-val">${(student.courseIds || []).length}</div>
+                <div class="profile-stat-lbl">Courses</div>
+            </div>
+            <div class="profile-stat-box">
+                <div class="profile-stat-val" style="font-size:14px;color:var(--text-secondary)">${formatDateShort(student.enrolledAt)}</div>
+                <div class="profile-stat-lbl">Enrolled</div>
+            </div>
+        </div>
+
+        <div class="modal-field">
+            <div class="field-label">Enrolled courses</div>
+            <div class="profile-courses-list">${courseTags}</div>
+        </div>
+
+        <div class="profile-actions">
+            <button type="button" class="btn-modal-cancel" id="profileDoneBtn">Close</button>
+            <button type="button" class="btn-meet" id="profileMeetBtn">
+                ${GMEET_SVG}
+                <span>Schedule Meet</span>
+            </button>
+            <button type="button" class="btn-primary" id="profileMessageBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/>
+                </svg>
+                <span>Send message</span>
+            </button>
+        </div>
+    `;
+
+    profileBody.querySelector('#profileDoneBtn')?.addEventListener('click', closeProfileModal);
+    profileBody.querySelector('#profileMeetBtn')?.addEventListener('click', () => {
+        const target = activeProfileStudent;
+        closeProfileModal();
+        openMeetModal(target);
+    });
+    profileBody.querySelector('#profileMessageBtn')?.addEventListener('click', () => {
+        const target = activeProfileStudent;
+        closeProfileModal();
+        openMessageModal(target);
+    });
+
+    profileOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeProfileModal() {
+    profileOverlay?.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('profileModalClose')?.addEventListener('click', closeProfileModal);
+profileOverlay?.addEventListener('click', e => { if (e.target === profileOverlay) closeProfileModal(); });
+
+/* ─── DIRECT MESSAGE MODAL ──────────────────────────────── */
+function updateMailtoHref() {
+    if (!dmMailtoLink || !activeMessageStudent) return;
+    const email = (activeMessageStudent.email || dmEmailInput?.value || '').trim();
+    const subject = (dmSubjectInput?.value || '').trim() || 'Message from your instructor';
+    const body = (dmBodyInput?.value || '').trim();
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        dmMailtoLink.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        dmMailtoLink.hidden = false;
+    } else {
+        dmMailtoLink.hidden = true;
+    }
+}
+
+function clearDmErrors() {
+    dmEmailInput?.classList.remove('input-error');
+    dmSubjectInput?.classList.remove('input-error');
+    dmBodyInput?.classList.remove('input-error');
+    if (dmErrorMsg) {
+        dmErrorMsg.textContent = '';
+        dmErrorMsg.hidden = true;
+    }
+}
+
+function openMessageModal(student) {
+    if (!student || !messageOverlay) return;
+    activeMessageStudent = student;
+
+    clearDmErrors();
+    dmRecipientCard.innerHTML = `
+        ${avatarHtml(student, 40)}
+        <div class="dm-recipient-info">
+            <div class="dm-recipient-name">${escapeHtml(student.name)}</div>
+            <div class="dm-recipient-email">${escapeHtml(student.email || (student.courseTitles || [])[0] || 'Enrolled student')}</div>
+        </div>
+    `;
+
+    const hasEmail = Boolean(student.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(student.email));
+    if (dmEmailField && dmEmailInput) {
+        dmEmailField.hidden = hasEmail;
+        dmEmailInput.value = hasEmail ? student.email : '';
+    }
+
+    if (dmSubjectInput) {
+        dmSubjectInput.value = `Course check in from ${currentInstructorName}`;
+    }
+    if (dmBodyInput) {
+        dmBodyInput.value = '';
+    }
+
+    updateMailtoHref();
+    messageOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => {
+        if (!hasEmail && dmEmailInput) dmEmailInput.focus();
+        else dmBodyInput?.focus();
+    }, 100);
+}
+
+function closeMessageModal() {
+    messageOverlay?.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('dmModalClose')?.addEventListener('click', closeMessageModal);
+document.getElementById('dmModalCancel')?.addEventListener('click', closeMessageModal);
+messageOverlay?.addEventListener('click', e => { if (e.target === messageOverlay) closeMessageModal(); });
+
+dmSeeProfileBtn?.addEventListener('click', () => {
+    const target = activeMessageStudent;
+    closeMessageModal();
+    if (target) openProfileModal(target);
+});
+
+dmEmailInput?.addEventListener('input', () => { clearDmErrors(); updateMailtoHref(); });
+dmSubjectInput?.addEventListener('input', () => { clearDmErrors(); updateMailtoHref(); });
+dmBodyInput?.addEventListener('input', () => { clearDmErrors(); updateMailtoHref(); });
+
+dmForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeMessageStudent) return;
+
+    clearDmErrors();
+
+    const recipientEmail = (activeMessageStudent.email || dmEmailInput?.value || '').trim();
+    const subject = (dmSubjectInput?.value || '').trim();
+    const message = (dmBodyInput?.value || '').trim();
+
+    if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+        if (dmEmailField) dmEmailField.hidden = false;
+        dmEmailInput?.classList.add('input-error');
+        if (dmErrorMsg) {
+            dmErrorMsg.textContent = 'Enter a valid email address for this student before sending.';
+            dmErrorMsg.hidden = false;
+        }
+        dmEmailInput?.focus();
+        return;
+    }
+
+    if (!subject) {
+        dmSubjectInput?.classList.add('input-error');
+        if (dmErrorMsg) {
+            dmErrorMsg.textContent = 'Enter a subject for your message.';
+            dmErrorMsg.hidden = false;
+        }
+        dmSubjectInput?.focus();
+        return;
+    }
+
+    if (!message) {
+        dmBodyInput?.classList.add('input-error');
+        if (dmErrorMsg) {
+            dmErrorMsg.textContent = 'Write a message before sending.';
+            dmErrorMsg.hidden = false;
+        }
+        dmBodyInput?.focus();
+        return;
+    }
+
+    const isDemo = /^YOUR_/.test(EJS_KEY) || /^YOUR_/.test(EJS_TEMPLATE);
+    dmSubmitBtn.disabled = true;
+    dmSubmitText.textContent = 'Sending...';
+
+    try {
+        if (!isDemo && window.emailjs) {
+            emailjs.init({ publicKey: EJS_KEY });
+            await emailjs.send(EJS_SERVICE, EJS_TEMPLATE, {
+                to_name:          activeMessageStudent.name || recipientEmail.split('@')[0],
+                to_email:         recipientEmail,
+                email:            recipientEmail,
+                from_name:        currentInstructorName,
+                reply_to:         currentInstructorEmail,
+                courses:          (activeMessageStudent.courseTitles || []).join(', ') || subject,
+                personal_message: `${subject}\n\n${message}`,
+                message:          `${subject}\n\n${message}`,
+                invite_link:      new URL('student-dashboard.html', window.location.href).href,
+            });
+        }
+
+        if (typeof window.TalentFlowData?.sendDirectMessage === 'function') {
+            await window.TalentFlowData.sendDirectMessage({
+                instructorId: currentInstructorId,
+                studentId: activeMessageStudent.id || null,
+                recipientEmail,
+                subject,
+                message,
+            });
+        }
+
+        const recipientName = activeMessageStudent.name || recipientEmail;
+        closeMessageModal();
+        showToast(`Message sent to ${recipientName}`);
+    } catch (err) {
+        console.error('Sending direct message failed:', err);
+        if (dmErrorMsg) {
+            dmErrorMsg.textContent = 'Could not send message via email service. Use Open in email app below or try again.';
+            dmErrorMsg.hidden = false;
+        }
+        updateMailtoHref();
+    } finally {
+        dmSubmitBtn.disabled = false;
+        dmSubmitText.textContent = 'Send message';
+    }
+});
+
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (profileOverlay?.classList.contains('open')) closeProfileModal();
+    if (messageOverlay?.classList.contains('open')) closeMessageModal();
+    if (meetOverlay?.classList.contains('open')) closeMeetModal();
+    if (attachOverlay?.classList.contains('open')) closeAttachModal();
+});
+
 /* ─── ROW / CARD ACTION DELEGATION ────── */
 function handleStudentActionClick(e) {
-    const btn = e.target.closest('.action-btn[data-action]');
-    if (!btn) return;
-    const key = btn.dataset.student;
-    const action = btn.dataset.action;
+    const trigger = e.target.closest('[data-action]');
+    if (!trigger) return;
+    const key = trigger.dataset.student;
+    const action = trigger.dataset.action;
     const student = STUDENTS.find((s, i) => getStudentKey(s, i) === key);
     if (!student) return;
 
@@ -781,16 +1056,22 @@ function handleStudentActionClick(e) {
     } else if (action === 'meet') {
         openMeetModal(student);
     } else if (action === 'message') {
-        if (student.email) {
-            window.location.href = `mailto:${encodeURIComponent(student.email)}?subject=${encodeURIComponent('Talent Flow check in')}`;
-        } else {
-            showToast(`Direct messaging for ${student.name}: schedule a Google Meet or use email.`);
-        }
+        openMessageModal(student);
     }
+}
+
+function handleStudentActionKeydown(e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const trigger = e.target.closest('.is-clickable[data-action]');
+    if (!trigger) return;
+    e.preventDefault();
+    handleStudentActionClick(e);
 }
 
 tableBody.addEventListener('click', handleStudentActionClick);
 gridWrap.addEventListener('click', handleStudentActionClick);
+tableBody.addEventListener('keydown', handleStudentActionKeydown);
+gridWrap.addEventListener('keydown', handleStudentActionKeydown);
 
 /* ─── EMAILJS + INVITE LINK CONFIG ─────── */
 const EJS_KEY      = 'aswV9MDjie64eEPqS';
