@@ -1,3 +1,5 @@
+/* --- START OF FILE student-dashboard.js --- */
+
 /* ═══════════════════════════════════════════
    TALENT FLOW — Student Dashboard
    student-dashboard.js
@@ -422,6 +424,7 @@ window.bootStudentDashboard = bootStudentDashboard;
 document.addEventListener('DOMContentLoaded', async () => {
     setGreeting();
     initAssignTabs();
+    initCourseNavigation();
     initModal();
     initNav();
     initWelcomeDismiss();
@@ -525,16 +528,18 @@ function renderCourses() {
     }
 
     list.innerHTML = COURSES.map((c, i) => `
-        <div class="course-row" style="animation-delay:${i * 45}ms">
+        <div class="course-row" role="link" tabindex="0" data-course-title="${escapeHtml(c.title)}" style="animation-delay:${i * 45}ms">
             <img class="cr-thumb" src="${escapeHtml(c.thumb)}" alt="${escapeHtml(c.title)}">
             <div class="cr-info">
-                <p class="cr-title">${escapeHtml(c.title)}</p>
+                <div class="cr-top">
+                    <p class="cr-title">${escapeHtml(c.title)}</p>
+                    <span class="cr-pct">${c.progress}%</span>
+                </div>
                 <p class="cr-meta">${escapeHtml(c.instructor || 'Instructor')} · ${c.completed}/${c.lessons} lessons</p>
                 <div class="cr-progress-bar">
                     <div class="cr-progress-fill" data-progress="${c.progress}"></div>
                 </div>
             </div>
-            <span class="cr-pct">${c.progress}%</span>
         </div>
     `).join('');
 
@@ -544,6 +549,30 @@ function renderCourses() {
                 bar.style.width = bar.dataset.progress + '%';
             });
         }, 120);
+    });
+}
+
+function initCourseNavigation() {
+    const list = document.getElementById('coursesList');
+    if (!list) return;
+
+    const goToCourse = (row) => {
+        if (!row) return;
+        window.location.href = 'courses.html';
+    };
+
+    list.addEventListener('click', (e) => {
+        const row = e.target.closest('.course-row');
+        if (row) goToCourse(row);
+    });
+
+    list.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('.course-row');
+        if (row) {
+            e.preventDefault();
+            goToCourse(row);
+        }
     });
 }
 
@@ -671,6 +700,9 @@ function initModal() {
 
     closeBtn.addEventListener('click', () => modal.classList.remove('open'));
     modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && modal.classList.contains('open')) modal.classList.remove('open');
+    });
 
     confirmBtn.addEventListener('click', async () => {
         if (!currentAssignment) return;
@@ -702,6 +734,13 @@ function initNav() {
         avatarBtn.addEventListener('click', e => {
             e.stopPropagation();
             popup.classList.toggle('open');
+        });
+        avatarBtn.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                popup.classList.toggle('open');
+            }
         });
         document.addEventListener('click', () => popup.classList.remove('open'));
     }
