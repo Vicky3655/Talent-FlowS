@@ -1,5 +1,3 @@
-<!-- --- START OF FILE students.html --- -->
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -128,8 +126,8 @@
             </div>
             <div class="sm-list" id="scheduledMeetsList"></div>
         </section>
-        
-       <!-- Page Header -->
+
+        <!-- Page Header -->
         <div class="page-header">
             <div class="header-text">
                 <h1>Students</h1>
@@ -376,7 +374,8 @@
 
     </div>
 </div>
-    <!-- ══ GOOGLE MEET MODAL ══ -->
+
+<!-- ══ GOOGLE MEET MODAL ══ -->
 <div class="modal-overlay" id="meetOverlay" role="dialog" aria-modal="true" aria-labelledby="meetModalTitle">
     <div class="modal" id="meetModal">
         <div class="modal-head">
@@ -516,6 +515,63 @@
             </button>
         </div>
         <div class="modal-panel" id="profileBody"></div>
+    </div>
+</div>
+
+<!-- ══ DIRECT MESSAGE MODAL ══ -->
+<div class="modal-overlay" id="messageOverlay" role="dialog" aria-modal="true" aria-labelledby="dmModalTitle">
+    <div class="modal" id="messageModal">
+        <div class="modal-head">
+            <h2 class="modal-title" id="dmModalTitle">Direct message</h2>
+            <div class="dm-head-actions">
+                <button type="button" class="dm-see-profile-btn" id="dmSeeProfileBtn" title="See student profile">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
+                        <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+                    </svg>
+                    <span>See profile</span>
+                </button>
+                <button class="modal-close" id="dmModalClose" aria-label="Close">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <form id="dmForm" class="modal-panel" novalidate>
+            <div class="dm-recipient-card" id="dmRecipientCard"></div>
+
+            <div class="modal-field" id="dmEmailField" hidden>
+                <label class="field-label" for="dmEmailInput">Student email address</label>
+                <input type="email" id="dmEmailInput" class="modal-input" placeholder="student@email.com" autocomplete="email">
+            </div>
+
+            <div class="modal-field">
+                <label class="field-label" for="dmSubject">Subject</label>
+                <input type="text" id="dmSubject" class="modal-input" placeholder="Course check in" required>
+            </div>
+
+            <div class="modal-field">
+                <label class="field-label" for="dmBody">Message</label>
+                <textarea id="dmBody" class="msg-area dm-textarea" placeholder="Write your message to this student" required></textarea>
+            </div>
+
+            <p class="dm-error-msg" id="dmErrorMsg" role="alert" hidden></p>
+
+            <div class="modal-divider"></div>
+            <div class="modal-foot meet-foot">
+                <a class="dm-mailto-link" id="dmMailtoLink" href="#" hidden>Open in email app</a>
+                <div class="modal-actions" style="margin-left:auto;">
+                    <button type="button" class="btn-modal-cancel" id="dmModalCancel">Cancel</button>
+                    <button type="submit" class="btn-modal-send" id="dmSubmitBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"/>
+                        </svg>
+                        <span id="dmSubmitText">Send message</span>
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 
