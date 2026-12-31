@@ -50,9 +50,10 @@
 /* ─── HAMBURGER BUTTON ───────────────────────────────── */
 .hamburger-btn {
     display: none !important;
-    width: var(--spacing-600, 48px);
-    height: var(--spacing-600, 48px);
-    padding: var(--spacing-100, 12px);
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    box-sizing: border-box;
     background: var(--surface-info-subtle, #EFF6FF);
     border: 1px solid var(--border-primary, #E2E8F0);
     border-radius: var(--radius-8, 8px);
@@ -60,7 +61,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--spacing-50, 4px);
+    gap: 4px;
     flex-shrink: 0;
     position: relative;
     overflow: hidden;
@@ -91,11 +92,15 @@
     outline-offset: 2px;
 }
 
-/* ─── THREE BARS (Equal & centered) ──────────────────── */
+/* ─── THREE BARS (Equal, centered, 3-line equals layout) ── */
 .hb-bar {
     display: block;
-    width: var(--spacing-300, 24px);
-    height: var(--spacing-25, 2px);
+    width: 24px;
+    height: 2px;
+    margin: 0;
+    padding: 0;
+    align-self: center;
+    flex-shrink: 0;
     background: var(--icon-default, #334155);
     border-radius: var(--radius-2, 2px);
     transform-origin: center;
@@ -107,7 +112,10 @@
 .hb-top,
 .hb-mid,
 .hb-bot {
-    width: var(--spacing-300, 24px);
+    width: 24px;
+    margin: 0;
+    align-self: center;
+    transform-origin: center;
 }
 
 /* ── Morph into X (transform & opacity only) ── */
