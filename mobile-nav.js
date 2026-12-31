@@ -58,30 +58,6 @@
             });
         }
 
-        /* B1 & B10: Approved font fallback (Manrope / Geist) & meaningful alt text */
-        function ensureFooterAvatarFallback() {
-            var avatar = sidebar.querySelector('.sb-footer-avatar');
-            if (!avatar) return;
-
-            var nameEl = sidebar.querySelector('.sb-footer-name');
-            var label = (nameEl && nameEl.textContent ? nameEl.textContent.trim() : 'User') || 'User';
-
-            if (!avatar.getAttribute('alt') || avatar.getAttribute('alt').trim() === '') {
-                avatar.setAttribute('alt', label + ' profile avatar');
-            }
-
-            var currentSrc = avatar.getAttribute('src');
-            if (!currentSrc || currentSrc.trim() === '') {
-                var initial = label.charAt(0).toUpperCase();
-                var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
-                    + '<rect width="80" height="80" rx="40" fill="#2563EB"/>'
-                    + '<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" '
-                    + 'font-family="Manrope, Geist, sans-serif" font-size="32" fill="#FFFFFF" font-weight="600">'
-                    + initial + '</text></svg>';
-                avatar.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-            }
-        }
-
         function syncAriaHidden() {
             var isMobile = window.innerWidth <= 768;
             if (isMobile) {
@@ -96,7 +72,6 @@
                 clearTimeout(closeTimer);
                 closeTimer = null;
             }
-            ensureFooterAvatarFallback();
             applyLinkStaggerDelays();
             syncCurrentNavIndicator();
 
@@ -210,7 +185,6 @@
         hamburger.setAttribute('aria-controls', 'sidebar');
         applyLinkStaggerDelays();
         syncCurrentNavIndicator();
-        ensureFooterAvatarFallback();
         syncAriaHidden();
     }
 
